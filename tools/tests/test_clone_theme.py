@@ -33,7 +33,7 @@ def test_uses_one_responsive_screen_for_every_device(install):
 def test_theme_styles_come_after_skin_styles(install):
     head = (clone(install, "my-theme", "내 테마", "") / "head.sub.php").read_text(encoding="utf-8")
 
-    assert head.index("gt.tokens.css") < head.index("gt.frame.css") < head.index("gt.inner.css")
+    assert head.index("gt.tokens.css") < head.index("gt.frame.css") < head.index("gt.inner.css") < head.index("gt.tone.css")
     assert set(re.findall(r"gt\.\w+\.css\">', (\d+)\)", head)) == {"100"}
 
 

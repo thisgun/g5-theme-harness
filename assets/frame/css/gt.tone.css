@@ -1,0 +1,79 @@
+/*
+ * 기본 스킨에 박혀 있는 색(파란 글자, 청회색 단추, 다섯 색 딱지)과 각진 모양을 테마의 토큰으로 바꾼다.
+ * 짜임은 gt.inner.css 가, 색과 모양은 이 파일이 맡는다. 스킨 파일은 고치지 않는다.
+ */
+
+/* 단추: 채운 것 하나, 테두리만 있는 것 하나 */
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.btn_submit, .sit_btn_buy, a.btn02, button.btn02, .btn_frmline, .btn_address):not(.btn_bo_user *) { border: 1px solid var(--gt-ink); border-radius: var(--gt-radius-pill); background: var(--gt-ink); color: var(--gt-surface); }
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.btn_submit, .sit_btn_buy, a.btn02, button.btn02, .btn_frmline, .btn_address):hover { border-color: var(--gt-brand); background: var(--gt-brand); }
+:is(#container, .new_win) :is(.sit_btn_cart, .sit_btn_wish, a.btn01, button.btn01, .btn_cancel, .register .btn_close, a.btn_b03, .btn_b03) { border: 1px solid var(--gt-ink); border-radius: var(--gt-radius-pill); background: none; color: var(--gt-ink); }
+:is(#container, .new_win) :is(.sit_btn_cart, .sit_btn_wish, a.btn01, button.btn01, .btn_cancel, .register .btn_close, a.btn_b03, .btn_b03):hover { background: var(--gt-surface-2); color: var(--gt-ink); }
+#container #sit_ov_btn .sit_btn_wish { display: grid; place-items: center; padding: 0; }
+#container #sod_bsk_list .mod_options, #container .btn_cart_del button, #container .btn_cart_del { border-color: var(--gt-line); border-radius: var(--gt-radius-s); color: var(--gt-ink-2); }
+#container .btn_cart_del button { min-height: 36px; padding: 0 14px; }
+#container :is(#sps_sch a, #sqa_sch a) { padding: 0 16px; border-radius: var(--gt-radius-pill); background: var(--gt-ink); }
+#container #sps .prd_detail { background: var(--gt-ink); }
+
+/* 입력 칸 */
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.frm_input, select, textarea, .sch_input) { border-color: var(--gt-line-strong); border-radius: var(--gt-radius-s); box-shadow: none; }
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.frm_input, select, textarea, .sch_input):focus { border-color: var(--gt-ink) !important; box-shadow: none !important; }
+#container #faq_sch { border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+
+/* 분류, 쪽 번호, 딱지 */
+#container #bo_cate a { border-color: var(--gt-line); color: var(--gt-ink); box-shadow: none; }
+#container #bo_cate :is(a:hover, a:focus, #bo_cate_on) { border-color: var(--gt-ink); background: var(--gt-ink); color: var(--gt-surface); box-shadow: none; }
+#container :is(.pg_page, .pg_current, .qa_page) { border-color: transparent; border-radius: var(--gt-radius-pill); background-color: transparent; color: var(--gt-ink-2); }
+#container .pg_page:hover { background-color: var(--gt-surface-2); }
+#container .pg_current { background: var(--gt-ink); color: var(--gt-surface); }
+#container :is(.cnt_cmt, #bo_gall .bo_tit .cnt_cmt) { background: none; color: var(--gt-sale); }
+#container #bo_list_total, #container #bo_list_total span { color: var(--gt-ink-2); }
+#container .shop_icon { padding: 2px 7px; border: 1px solid var(--gt-line-strong); border-radius: 4px; background: none; color: var(--gt-ink-2); }
+#container .shop_icon_5 { border-color: var(--gt-sale); background: none; color: var(--gt-sale); }
+#container .sit_qaa_yet { background: var(--gt-surface-2); }
+
+/* 상품 상세 */
+#container :is(.sit_qty_minus, .sit_qty_plus) { border-color: var(--gt-line-strong); color: var(--gt-ink); }
+#container #btn_wish .btn_wish_num { color: var(--gt-ink-2); }
+#container .sit_sel_option { height: auto; max-height: 300px; }
+#container #sit_opt_added li, #container .sit_sel_option li { border-color: var(--gt-line); }
+#container #sit_ov #sit_opt_added { overflow: hidden; border-color: var(--gt-line); border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+#container #sit_ov #sit_opt_added li { border: 0; background: none; }
+#container #sit_ov #sit_opt_added li + li { border-top: 1px solid var(--gt-line); }
+#container #sit_siblings { background: none; }
+#container #sit_rel .scr_10 .sct_img { overflow: hidden; border-radius: var(--gt-radius); }
+
+/* 장바구니와 주문의 합계 */
+#container .tbl_head03 thead th { border-color: var(--gt-ink); border-bottom-color: var(--gt-line); font-size: 14px; }
+#container #sod_bsk #sod_bsk_tot { overflow: hidden; border: 0; border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+#container #sod_bsk #sod_bsk_tot li { border-color: transparent; background: none; color: var(--gt-ink); }
+#container #sod_bsk #sod_bsk_tot .sod_bsk_cnt, #container .sod_frm_mobile #m_sod_bsk_tot .sod_bsk_cnt { background: var(--gt-ink); color: var(--gt-surface); }
+#container #sod_bsk_list :is(td, .btn_cart_del) { border-color: var(--gt-line); }
+#container #sod_bsk_list .btn_cart_del { border-width: 0 0 1px; border-radius: 0; }
+
+/* 통합 검색 */
+#container :is(#sch_res_ov, #sch_res_ov h2, #sch_res_ov li) { border-color: var(--gt-line); color: var(--gt-ink); }
+#container :is(#sch_res_ov, #ssch h2) strong { color: var(--gt-sale); }
+#container :is(#sch_res_detail, #new_sch) { border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+#container #sch_res_board :is(a, .cnt_cmt) { border-color: var(--gt-line); color: var(--gt-ink); box-shadow: none; }
+#container #sch_res_board :is(a:hover, a:focus, .sch_on) { border-color: var(--gt-ink); background: var(--gt-ink); }
+#container #sch_res_board :is(a:hover, a:focus, .sch_on), #container #sch_res_board :is(a:hover, a:focus, .sch_on) :is(strong, .cnt_cmt) { color: var(--gt-surface); }
+#container .sch_word { background: var(--gt-highlight); color: var(--gt-ink); }
+
+/* 회원 */
+:is(.mbskin .mbskin_box, #mb_login_notmb, #mb_login_od_wr) { overflow: hidden; border-color: var(--gt-line); border-radius: var(--gt-radius); }
+#container #fregister :is(#fregister_term, #fregister_private, #fregister_chkall, h2) { border-color: var(--gt-line); }
+:is(#login_info, #fviewcomment, #fregister, #bo_list) .chk_box input[type="checkbox"] + label span { border-color: var(--gt-line-strong); }
+#container #fregister p { background: var(--gt-surface-2); color: var(--gt-ink); font-weight: 500; }
+#container #fregister p::before { background: var(--gt-sale); }
+#container #fregister_chkall { border-color: var(--gt-line); border-radius: var(--gt-radius-s); background: var(--gt-surface-2); }
+#container .fregister_terms :is(th, td) { border-color: var(--gt-line); }
+#container .fregister_terms th { background: var(--gt-surface-2); }
+
+/* 주문서 */
+#container :is(#sod_list td, .order_choice_place, .dlv_slt) { border-color: var(--gt-line); }
+#container #od_tot_price { border-color: var(--gt-line); border-radius: var(--gt-radius-s); background: var(--gt-surface-2); }
+#container #od_tot_price .print_price { color: var(--gt-ink); }
+#container .sod_frm_mobile .total_price { background: var(--gt-surface-2); }
+#container #m_sod_bsk_tot { overflow: hidden; border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+#container #m_sod_bsk_tot :is(dt, dd, strong):not(.sod_bsk_cnt, .sod_bsk_cnt *) { color: var(--gt-ink); }
+#mb_login_notmb .chk_box input[type="checkbox"] + label span { border-color: var(--gt-line-strong); }

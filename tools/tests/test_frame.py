@@ -9,23 +9,33 @@ HTML = """<!doctype html><html lang="ko"><meta charset="utf-8"><style>{css}</sty
 <nav class="gt-nav"><ul>
 <li class="gt-nav__item gt-nav__item--mega" data-gt-menu id="mega"><button type="button" class="gt-nav__link" aria-expanded="false">카테고리</button><div class="gt-mega"><ul class="gt-mega__in"><li><a href="#">데스크</a></li></ul></div></li>
 <li class="gt-nav__item" data-gt-menu id="sub"><a class="gt-nav__link" href="#news">소식</a><div class="gt-sub"><ul><li><a href="#">공지</a></li></ul></div></li>
-</ul></nav></div></header>
+<li class="gt-nav__item is-sale" id="sale"><a class="gt-nav__link" href="#">할인상품</a></li></ul></nav>
+<form class="gt-find"><input type="search"><button type="submit" id="find">찾기</button></form></div></header>
 <dialog id="gt-drawer" class="gt-drawer"><button type="button" data-gt-close>닫기</button></dialog>
 <main id="container" class="gt-main gt-main--home">
 <section class="gt-hero" data-gt-hero><div class="gt-hero__track" data-gt-track>
-<div class="gt-hero__slide"><a href="#hit">1</a></div><div class="gt-hero__slide">2</div><div class="gt-hero__slide">3</div></div>
+<div class="gt-hero__slide"><a href="#hit">1<span class="gt-hero__copy" id="copy"><span class="gt-btn gt-btn--fill" id="more">자세히 보기</span></span></a></div><div class="gt-hero__slide">2</div><div class="gt-hero__slide">3</div></div>
 <div class="gt-hero__control"><button type="button" data-gt-prev>이전</button><b data-gt-now>1</b><button type="button" data-gt-next>다음</button><button type="button" data-gt-pause aria-pressed="false">멈춤</button></div></section>
 <section class="gt-section" style="padding-top: 900px"><h2 class="gt-reveal" id="one">구역</h2></section>
 <ul class="gt-reveal-group" id="cards"><li style="height:200px">1</li><li style="height:200px">2</li></ul>
-<div style="height: 1800px"></div></main>
+<div style="height: 1800px"></div>
+<div class="gt-rail" data-gt-rail id="rail"><ul class="gt-cards gt-cards--rail" data-gt-track>{cards}</ul>
+<button type="button" class="gt-round gt-rail__prev" data-gt-prev hidden>이전</button><button type="button" class="gt-round gt-rail__next" data-gt-next hidden>다음</button></div>
+<div class="gt-tabs" role="tablist" data-gt-tabs><button type="button" role="tab" id="t1" aria-controls="p1" aria-selected="true">하나</button><button type="button" role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">둘</button></div>
+<div id="p1">첫 묶음</div><div id="p2" hidden>둘째 묶음</div>
+<div class="gt-card"><button type="button" class="btn_cart" id="add">담기</button><div class="cart-layer"></div></div></main>
+<span data-gt-cart-count hidden>0</span>
 <button type="button" class="gt-up" data-gt-up hidden>위로</button>
 <script>{js}</script></body></html>"""
 
 
 def render():
-    css = "\n".join((FRAME / "css" / name).read_text(encoding="utf-8") for name in ("gt.tokens.css", "gt.frame.css", "gt.motion.css"))
+    css = "\n".join((FRAME / "css" / name).read_text(encoding="utf-8") for name in ("gt.tokens.css", "gt.frame.css", "gt.home.css", "gt.motion.css"))
     js = "\n".join((FRAME / "js" / name).read_text(encoding="utf-8") for name in ("gt.frame.js", "gt.reveal.js"))
-    return HTML.replace("{css}", "*, :after, :before {box-sizing: border-box} ul {margin:0; padding:0; list-style:none} button {font-size: 14px}" + css).replace("{js}", js)
+    # 코어의 담기 스크립트가 보내는 신호만 흉내 낸다: done(보낸 주소, 보낸 값, 받은 HTML)
+    js = "window.jQuery = () => ({ajaxSuccess: f => (window.sent ||= []).push(f)}); window.done = (url, data, text) => sent.forEach(f => f({}, {responseText: text}, {url, data}));" + js
+    cards = "".join(f'<li class="gt-card"><a href="#card">상품 {n}</a></li>' for n in range(12))
+    return HTML.replace("{cards}", cards).replace("{css}", "*, :after, :before {box-sizing: border-box} ul {margin:0; padding:0; list-style:none} button {font-size: 14px}" + css).replace("{js}", js)
 
 
 @pytest.fixture
@@ -60,17 +70,25 @@ def scroll(page, y):
     page.evaluate("y => window.scrollTo(0, y)", y)
 
 
-CLEAR, WHITE = "rgba(0, 0, 0, 0)", "rgb(255, 255, 255)"
+CLEAR, WHITE, INK = "rgba(0, 0, 0, 0)", "rgb(255, 255, 255)", "rgb(27, 28, 30)"
+SOLID = "color(srgb 1 1 1 / 0.96)"
 
 
 def test_header_is_clear_over_the_picture_and_solid_after_scrolling(page):
     page.mouse.move(700, 600)
     until_style(page, ".gt-header", "backgroundColor", CLEAR)
-    assert style(page, ".gt-header", "color") == WHITE
+    assert style(page, ".gt-header", "color") == INK
+    page.add_style_tag(content=":root {--gt-hero-ink: #fff; --gt-hero-tint: #222; --gt-hero-sale: #fff; --gt-hero-point: #e9c9a0}")  # 어두운 사진을 쓰는 테마
+    assert style(page, ".gt-header", "color") == style(page, ".gt-hero", "color") == style(page, "#sale > a", "color") == WHITE
+    assert style(page, "#find", "color") == INK  # 검색 상자는 늘 밝은 바탕이다
+    page.hover("#more")
+    until_style(page, "#more", "backgroundColor", "rgb(233, 201, 160)")  # 올린 단추도 어두운 배너의 색을 쓴다
+    assert style(page, "#more", "color") == "rgb(34, 34, 34)"
     assert not page.is_visible(".gt-up")
 
     scroll(page, 500)
-    until_style(page, ".gt-header", "backgroundColor", WHITE)
+    until_style(page, ".gt-header", "backgroundColor", SOLID)
+    assert style(page, ".gt-header", "color") == INK
     assert page.evaluate("document.querySelector('.gt-header').getBoundingClientRect().top") == 0
     page.wait_for_selector(".gt-up", state="visible")
 
@@ -81,7 +99,7 @@ def test_header_is_clear_over_the_picture_and_solid_after_scrolling(page):
 def test_open_menu_gives_the_header_a_background(page):
     page.hover("#mega > button")
     page.wait_for_selector(".gt-mega", state="visible")
-    until_style(page, ".gt-header", "backgroundColor", WHITE)
+    until_style(page, ".gt-header", "backgroundColor", SOLID)
 
     page.click("#mega > button")  # 마우스를 올려 열린 메뉴를 누르면 닫히지 않는다
     page.wait_for_timeout(400)
@@ -174,3 +192,68 @@ def test_a_drag_that_the_browser_cancels_does_not_stick_to_the_mouse(page):
     page.mouse.move(300, 400, steps=4)
     assert page.evaluate("document.querySelector('[data-gt-track]').scrollLeft") <= left
     page.mouse.up()
+
+
+def test_escape_closes_a_menu_that_the_mouse_opened(page):
+    page.hover("#mega > button")
+    page.wait_for_selector(".gt-mega", state="visible")
+    page.keyboard.press("Escape")
+
+    page.wait_for_selector(".gt-mega", state="hidden")
+    assert page.evaluate("document.activeElement === document.body")  # 밖에 있던 초점은 옮기지 않는다
+
+
+def test_the_same_banner_stays_when_the_width_changes(page):
+    page.click("[data-gt-prev]")
+    until_slide(page, 3)
+    for width in (375, 1024, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        page.wait_for_timeout(200)
+        until_slide(page, 3)
+
+
+def test_a_row_of_items_moves_by_button_and_by_mouse_and_never_loses_focus(page):
+    left = "document.querySelector('#rail [data-gt-track]').scrollLeft"
+    prev, following = "#rail [data-gt-prev]", "#rail [data-gt-next]"
+    page.locator("#rail").scroll_into_view_if_needed()
+    assert not page.is_visible(prev) and page.is_visible(following)
+
+    box = page.locator("#rail [data-gt-track]").bounding_box()
+    page.mouse.move(box["x"] + 800, box["y"] + 20)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 300, box["y"] + 20, steps=8)
+    page.mouse.up()
+    until(page, left + " > 200")
+    assert "#card" not in page.url
+
+    page.wait_for_selector(prev, state="visible")
+    page.focus(following)
+    for _ in range(4):
+        if not page.is_visible(following):
+            break
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(600)
+    assert not page.is_visible(following)
+    assert page.evaluate("document.activeElement.matches('#rail [data-gt-prev]')")
+
+
+def test_tabs_change_by_mouse_and_arrow_keys(page):
+    page.click("#t2")
+    assert page.is_visible("#p2") and not page.is_visible("#p1")
+    page.keyboard.press("ArrowRight")
+    assert page.is_visible("#p1") and page.evaluate("document.activeElement.id") == "t1"
+    assert page.get_attribute("#t2", "tabindex") == "-1"
+
+
+def test_adding_an_item_updates_the_count_and_the_option_box_returns_focus(page):
+    page.evaluate("""done('/shop/ajax.action.php?action=refresh_cart', '', '<div><span class="cart-count">3</span></div>')""")
+    assert page.is_visible("[data-gt-cart-count]") and page.text_content("[data-gt-cart-count]") == "3"
+
+    page.click("#add")
+    page.evaluate("""() => { const box = document.querySelector('.cart-layer'); box.classList.add('sct_cartop');
+      box.innerHTML = '<select><option>크기</option></select><button type="button" class="cartopt_close_btn">닫기</button>';
+      box.lastChild.onclick = () => { box.className = 'cart-layer'; box.innerHTML = ''; };
+      done('/shop/ajax.action.php', 'action=get_item_option&it_id=1', ''); }""")
+    assert page.evaluate("document.activeElement.tagName") == "SELECT"
+    page.keyboard.press("Escape")
+    until(page, "document.activeElement.id === 'add'")

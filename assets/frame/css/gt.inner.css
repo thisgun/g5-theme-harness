@@ -177,3 +177,58 @@
 #container #ctt { padding: 0; border: 0; }
 #container #ctt > header h1 { position: static; margin: 0 0 clamp(24px, 3vw, 40px); font-size: clamp(24px, 1.2rem + 1.2vw, 34px); font-weight: 700; line-height: 1.3; text-align: left; }
 #container #ctt_con { font-size: 16px; line-height: 1.75; }
+
+/* 가입 약관: 고정 높이와 띄운 아이콘 때문에 좁은 화면에서 안내가 잘리고 소셜 단추가 다음 상자로 넘친다 */
+#container #fregister p { height: auto; padding: 14px 18px; line-height: 1.5; text-align: left; word-break: keep-all; }
+#container #fregister p::before { height: 100%; }
+#container #sns_register { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; height: auto; padding: 12px 16px; }
+#container #sns_register :is(h2, .sns-wrap) { float: none; width: auto; height: auto; margin: 0; padding: 0; line-height: 1.5; }
+#container #sns_register .sns-wrap { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0; }
+#container #sns_register .sns-icon { margin: 0; }
+/* 상품 검색의 분류: 다섯 칸 고정 대신 글 길이만큼 자리를 준다 */
+#container #ssch_cate ul { display: flex; flex-wrap: wrap; gap: 8px; }
+#container #ssch_cate ul::after { content: none; }
+#container #ssch_cate li { float: none; width: auto; border: 0; }
+#container #ssch_cate a { padding: 8px 14px; border: 1px solid var(--gt-line); border-radius: 20px; line-height: 1.4; }
+#container #ssch_cate a:hover { border-color: var(--gt-ink); color: var(--gt-ink); }
+@media (max-width: 767px) {
+  #container #ssch_frm .ssch_scharea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #container #ssch_frm .ssch_scharea .ssch_input { flex: 1; width: auto; min-width: 0; margin: 0; }
+  #container #ssch_frm .ssch_scharea .btn_submit { margin: 0; }
+  #container #ssch_frm .ssch_option .ssch_input { width: 96px; height: 40px; }
+  #container #ssch_sort { width: 100%; }
+}
+/* 검색 상자: fieldset 은 내용보다 좁아지지 않으려 해서 좁은 화면의 여백을 넘는다 */
+@media (max-width: 767px) {
+  #container :is(#sch_res_detail, #new_sch form, #faq_sch form) { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; min-width: 0; }
+  #container :is(#sch_res_detail, #new_sch, #faq_sch) { min-width: 0; padding: 16px; }
+  #container :is(#sch_res_detail, #new_sch) select { flex: 1; width: auto; min-width: 0; }
+  #container :is(#sch_res_detail, #new_sch) .sch_wr { display: flex; flex: 1 0 100%; gap: 8px; min-width: 0; }
+  #container :is(#sch_res_detail, #new_sch, #faq_sch) .frm_input { flex: 1; width: auto; min-width: 0; }
+  #container :is(#sch_res_detail, #new_sch, #faq_sch) .btn_submit { flex: none; }
+  #container #new_sch :is(select, .frm_input) { flex: 1 0 calc(50% - 4px); }
+  #container #new_sch .frm_input { flex: 1 0 calc(100% - 104px); }
+  #container #new_sch p { flex: 1 0 100%; padding: 0; }
+  #container :is(#sps_sch, #sqa_sch) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+}
+/* 쿠폰존: 제목 위에 띄워 둔 설명이 좁은 화면에서 제목을 덮는다 */
+@media (max-width: 767px) {
+  #container .couponzone_list h2 { padding-bottom: 0; border-bottom: 0; }
+  #container .couponzone_list h2 + p { position: static; margin: 0; padding: 6px 20px 15px; border: solid var(--gt-line); border-width: 0 1px 1px; line-height: 1.5; word-break: keep-all; }
+  #container .couponzone_list ul { padding: 16px; }
+  #container .couponzone_list ul li { float: none; width: auto; margin: 0 0 16px; }
+}
+/* 주문서: 이름표가 입력 칸 바로 위에 붙게 한다 */
+@media (max-width: 767px) {
+  #container #sod_frm .tbl_frm01 th { padding: 12px 0 0; }
+  #container #sod_frm .tbl_frm01 td { padding: 6px 0 4px; }
+}
+/* 휴대폰 주문서의 합계: 띄운 칸은 줄마다 이름과 값의 높이가 달라 마지막 줄의 바탕이 어긋난다 */
+#container #m_sod_bsk_tot { display: grid; grid-template-columns: 2fr 3fr; }
+#container #m_sod_bsk_tot::after { content: none; }
+#container #m_sod_bsk_tot :is(dt, dd) { float: none; width: auto; }
+
+/* 전체검색 결과 요약: 높이가 55px 로 고정돼 좁은 폭에서 개수가 상자 밖으로 밀려난다 */
+#container #sch_res_ov { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; height: auto; padding: 14px 20px; line-height: 1.5; text-align: left; }
+#container #sch_res_ov::after { content: none; }
+#container #sch_res_ov ul { float: none; margin: 0; line-height: 1.5; }

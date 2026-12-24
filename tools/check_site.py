@@ -2,7 +2,7 @@
 
     python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart] [--shots <폴더>] [--page <주소> ...]
 
-홈, 게시판 목록·글, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
+홈, 게시판 목록·글, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다. 첫 화면은 1024·1280 도 본다.
 오류가 하나라도 있으면 1 로 끝난다.
 """
 from __future__ import annotations
@@ -12,12 +12,14 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 WIDTHS = (1440, 768, 375)
+MIDDLE_WIDTHS = (1280, 1024)  # 머리의 메뉴와 첫 화면의 격자가 바뀌는 폭. 첫 화면에서만 더 본다
 HEIGHT = 900
 SETTLE_MS = 250
 ADD_TIMEOUT_MS = 8000
+IMAGE_TIMEOUT_MS = 8000
 PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 ERROR, WARN = "오류", "주의"
 # 글자로 나온 PHP 오류. 본문 글이 우연히 맞지 않게 파일과 줄 번호까지 본다
@@ -29,66 +31,12 @@ SHOP_PAGES = ["/shop/", "/shop/listtype.php?type=1", "/shop/cart.php", "/shop/se
 # 홈에서 첫 링크를 찾아 들어가 보는 화면
 DISCOVER = [r"/shop/item\.php\?it_id=|/shop/(?!list-|type-)[^/?.]+$", r"/shop/list\.php\?ca_id=|/shop/list-", r"/bbs/board\.php\?bo_table=\w+$",
             r"/bbs/board\.php\?bo_table=\w+&wr_id=\d+"]
+# 결과가 있는 검색 화면을 보려고, 열어 본 글과 상품의 제목(코어가 붙이는 이름)에서 첫 낱말을 가져다 찾는다
+TITLES = "() => [...document.querySelectorAll('#sit_title, .bo_v_tit')].map(e => e.textContent.trim())"
+SEARCH = [(DISCOVER[3], "/bbs/search.php?sfl=wr_subject&stx="), (DISCOVER[0], "/shop/search.php?q=")]
+WORD = re.compile(r"[가-힣A-Za-z]{2,}")
 
-MEASURE = r"""() => {
-  const view = document.documentElement.clientWidth;
-  const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
-  const shown = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1; };
-  const clipped = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') return true; } return false; };
-  const wide = [...document.body.querySelectorAll('*')].filter(e => shown(e) && e.getBoundingClientRect().right > view + 1 && !clipped(e));
-  const outer = wide.filter(e => !wide.includes(e.parentElement));
-  const fonts = new Map();
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    const e = n.parentElement;
-    if (!n.textContent.trim() || !shown(e) || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(e.tagName)) continue;
-    const first = getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim();
-    if (!/^(pretendard|fontawesome)/i.test(first) && !fonts.has(first)) fonts.set(first, name(e));
-  }
-  // 글이 한두 글자씩 끊겨 세로로 눌린 자리
-  const squeezed = [...document.body.querySelectorAll('td, th, li, a, p, span, strong, h1, h2, h3, h4')].filter(e => {
-    const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
-    if (text.length < 4 || !shown(e)) return false;
-    const range = document.createRange(); range.selectNodeContents(e);
-    const tops = new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top / 4)));
-    const box = e.getBoundingClientRect();
-    return tops.size >= 3 && Math.min(box.width, e.closest('td, th, li, div').clientWidth) < 56;
-  });
-  // 바탕색과 거의 같은 글자색. 바탕을 확실히 아는 글자만 잰다(사진 위와 떠 있는 요소는 건너뛴다)
-  const rgb = text => { const v = /^rgba?\(/.test(text) && text.match(/[\d.]+/g).map(Number); return v ? [v[0], v[1], v[2], v[3] ?? 1] : null; };
-  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
-  const media = [...document.querySelectorAll('img, video, canvas, iframe')].filter(shown).map(e => e.getBoundingClientRect());
-  const backdrop = e => {
-    for (let p = e; p; p = p.parentElement) {
-      const s = getComputedStyle(p), c = rgb(s.backgroundColor);
-      if (s.backgroundImage !== 'none' || s.opacity !== '1' || !c || (c[3] > 0 && c[3] < 1)) return null;
-      if (c[3] === 1) return c;
-      if (/absolute|fixed|sticky/.test(s.position)) return null;
-    }
-    return [255, 255, 255, 1];
-  };
-  const faint = [...document.body.querySelectorAll('*')].filter(e => {
-    if (!shown(e) || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(e.tagName) || e.closest('svg, :disabled')) return false;
-    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return false;
-    const box = e.getBoundingClientRect(), ink = rgb(getComputedStyle(e).color), back = backdrop(e);
-    if (!ink || !back || media.some(m => m.left < box.right && m.right > box.left && m.top < box.bottom && m.bottom > box.top)) return false;
-    const [a, b] = [light(ink.slice(0, 3).map((v, i) => v * ink[3] + back[i] * (1 - ink[3]))), light(back.slice(0, 3))];
-    return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) < 1.7;
-  });
-  const inHead = [...document.querySelectorAll('.gt-header')].length;
-  return {
-    overflow: document.documentElement.scrollWidth - view,
-    wide: outer.slice(0, 6).map(e => name(e) + ' ' + Math.round(e.getBoundingClientRect().right - view) + 'px'),
-    squeezed: squeezed.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
-    faint: faint.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
-    fonts: [...fonts].slice(0, 4).map(([f, e]) => f + ' (' + e + ')'),
-    images: [...document.images].filter(i => i.complete && !i.naturalWidth && i.currentSrc && shown(i)).slice(0, 4).map(i => i.currentSrc),
-    h1: document.querySelectorAll('h1').length,
-    header: inHead,
-    coreSkins: [...new Set([...document.styleSheets].map(s => (s.href || '').match(/^https?:\/\/[^/]+(?:\/(?!theme\/)[^/]+)*?\/(skin\/\w+\/[^/]+)\//)).filter(m => m && !m[0].includes('/theme/')).map(m => m[1]))],
-    themes: [...new Set([...document.styleSheets].map(s => (s.href || '').match(/\/theme\/([^/]+)\//)).filter(Boolean).map(m => m[1]))],
-  };
-}"""
+MEASURE = Path(__file__).with_name("check_site.js").read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -111,6 +59,14 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(ERROR, "squeezed", where, f"글이 좁은 칸에 세로로 눌렸습니다: {', '.join(seen['squeezed'])}"))
     if seen["faint"]:
         found.append(Finding(ERROR, "faint", where, f"글자색이 바탕색과 거의 같아 읽히지 않습니다: {', '.join(seen['faint'])}"))
+    if seen["overlap"]:
+        found.append(Finding(ERROR, "overlap", where, f"글 위에 글이 겹쳤습니다: {', '.join(seen['overlap'])}"))
+    if seen["spill"]:
+        found.append(Finding(ERROR, "spill", where, f"내용이 상자 밖으로 흘러나왔습니다(높이를 고정했는지 보세요): {', '.join(seen['spill'])}"))
+    if seen["edge"]:
+        found.append(Finding(WARN, "edge", where, f"본문의 양옆 여백을 넘어간 상자: {', '.join(seen['edge'])}"))
+    if seen["offTone"]:
+        found.append(Finding(WARN, "off-tone", where, f"테마의 색에 없는 색 계열: {', '.join(seen['offTone'])}"))
     if seen["fonts"]:
         found.append(Finding(WARN, "font", where, f"Pretendard 가 아닌 글자: {', '.join(seen['fonts'])}"))
     if seen["images"]:
@@ -149,6 +105,16 @@ def discover(hrefs: list[str], base: str) -> list[str]:
     return [found for pattern in DISCOVER if (found := next((p for p in paths if re.search(pattern, p)), None))]
 
 
+def search_pages(titles: list[tuple[str, str]]) -> list[str]:
+    """(주소, 제목) 목록에서 글과 상품의 제목을 골라, 결과가 나올 검색 화면의 주소를 낸다."""
+    pages = []
+    for pattern, address in SEARCH:
+        word = next((found.group() for path, title in titles if re.search(pattern, path) and (found := WORD.search(title))), None)
+        if word:
+            pages.append(address + quote(word))
+    return pages
+
+
 def page_path(text: str) -> str:
     """--page 로 받은 값을 사이트 안의 주소로 바꾼다. 앞의 / 는 없어도 된다(Git Bash 는 / 로 시작하는 값을 폴더로 바꾼다)."""
     parts = urlsplit(text)
@@ -157,10 +123,26 @@ def page_path(text: str) -> str:
     return "/" + path.lstrip("/") + (f"?{query}" if query else "")
 
 
+def widths_for(path: str) -> tuple[int, ...]:
+    return tuple(sorted({*WIDTHS, *MIDDLE_WIDTHS}, reverse=True)) if path in ("/", "/shop/") else WIDTHS
+
+
+def load_images(browser_page) -> None:
+    """화면에 가까워져야 불러오는 그림도 지금 불러온다. 기다리지 않으면 깨진 그림을 놓치고 화면 그림에는 빈칸으로 남는다."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    browser_page.evaluate("() => document.querySelectorAll('img[loading=lazy]').forEach(e => { e.loading = 'eager'; })")
+    try:
+        browser_page.wait_for_function("() => [...document.images].every(e => e.complete)", timeout=IMAGE_TIMEOUT_MS)
+    except PlaywrightTimeout:
+        pass  # 느린 그림 하나 때문에 화면 검사를 그만두지 않는다
+
+
 def measure_widths(browser_page, path: str, theme: str, shots: Path | None) -> list[Finding]:
     """지금 열려 있는 화면을 폭마다 잰다."""
     measured = []
-    for width in WIDTHS:
+    load_images(browser_page)
+    for width in widths_for(path):
         browser_page.set_viewport_size({"width": width, "height": HEIGHT})
         browser_page.wait_for_timeout(SETTLE_MS)
         measured += judge(path, width, browser_page.evaluate(MEASURE), theme)
@@ -327,7 +309,7 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
         # 움직임을 줄이면 등장 전이라 숨은 내용 때문에 잘못 재지 않는다
         page = browser.new_page(reduced_motion="reduce")
         queue = list(extra) if only else [*FIXED_PAGES, *SHOP_PAGES, *extra]
-        done, hrefs = set(), []
+        done, hrefs, titles = set(), [], []
         while queue:
             path = queue.pop(0)
             if path in done:
@@ -339,8 +321,10 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
             (skipped if links is None else seen).append(path)
             findings += found
             hrefs += links or []
+            if links:
+                titles += [(path, title) for title in page.evaluate(TITLES)]
             if not queue and not only:
-                queue = [p for p in discover(hrefs, base) if p not in done]
+                queue = [p for p in [*discover(hrefs, base), *search_pages(titles)] if p not in done]
         if cart:
             item = next((p for p in [*extra, *seen] if re.search(DISCOVER[0], p)), None)
             findings += visit_cart(page, base, item, theme, shots) if item else [Finding(WARN, "cart", "/shop/", "상품 화면을 찾지 못했습니다")]

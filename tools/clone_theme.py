@@ -23,7 +23,7 @@ ORIGIN_FILE = "origin.json"
 THEME_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{1,49}$")
 SKIPPED_DIRS = {"mobile"}
 SKIPPED_FILES = {"css/mobile.css", "css/mobile_shop.css", "screenshot.png"}
-STYLES = ["gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.motion.css"]
+STYLES = ["gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.tone.css", "gt.motion.css"]
 SCRIPTS = ["gt.frame.js", "gt.reveal.js"]
 FONT_CSS = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
 # 원본 스타일에 박힌 파란색을 테마의 색 변수로 바꾼다. 값은 css/gt.tokens.css 에서 정한다

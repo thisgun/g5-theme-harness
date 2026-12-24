@@ -4,29 +4,51 @@
 
   --gt-surface: #ffffff;
   --gt-surface-2: #f6f6f4;
+  --gt-surface-3: #ecece8;
   --gt-line: #e4e4e0;
+  --gt-line-strong: #8b8e94; /* 입력 칸의 테두리. 흰 바탕과 3:1 을 넘어야 칸이 보인다 */
+  --gt-highlight: #fbe9a8; /* 검색에서 찾은 낱말의 바탕 */
   --gt-ink: #1b1c1e;
   --gt-ink-2: #5d6066;
   --gt-accent: #1b1c1e;
   --gt-accent-strong: color-mix(in srgb, var(--gt-accent) 86%, #000);
   --gt-accent-soft: color-mix(in srgb, var(--gt-accent) 9%, var(--gt-surface));
-  --gt-on-accent: #ffffff;
+  --gt-brand: #55585f; /* 올린 단추, 작은 제목, 초점 테두리. 흰 글자와 4.5:1 을 넘게 고른다 */
   --gt-sale: #c8371b;
+  --gt-star: #c98a1e;
+
+  /* 맨 위 안내 띠 */
+  --gt-band: #1b1c1e;
+  --gt-on-band: #ffffff;
+  --gt-on-band-2: #c3c5c9;
+
+  /* 큰 배너. 글 뒤에 깔 색은 배너 사진의 벽 색과 비슷해야 이음매가 보이지 않는다.
+     어두운 사진을 쓰면 tint 를 어둡게, ink, point, sale 을 밝게 바꾼다. 배너 위에 투명하게 얹힌 머리의 글자색도 ink 를 따른다 */
+  --gt-hero-tint: #ecece8;
+  --gt-hero-ink: var(--gt-ink);
+  --gt-hero-point: var(--gt-brand);
+  --gt-hero-sale: var(--gt-sale); /* 배너 위에 얹힌 메뉴의 「할인상품」 */
 
   --gt-footer: #1b1c1e;
   --gt-footer-ink: #ffffff;
   --gt-footer-ink-2: #a9acb2;
 
   --gt-wide: 1320px;
-  --gt-gutter: clamp(16px, 4vw, 40px);
-  --gt-header-h: 64px;
-  --gt-section: clamp(56px, 8vw, 112px);
-  --gt-radius: 6px;
+  --gt-gutter: clamp(16px, 0.2rem + 3.4vw, 60px);
+  --gt-header-bar: 56px; /* 로고와 단추가 있는 줄 */
+  --gt-header-h: 100px; /* 휴대폰은 그 아래에 옆으로 미는 메뉴 44px 이 더 있다 */
+  --gt-section: clamp(56px, 2.6rem + 4.4vw, 112px);
+  --gt-radius: 8px;
+  --gt-radius-s: 6px;
+  --gt-radius-l: 14px;
+  --gt-radius-pill: 999px;
 
+  --gt-shadow: 0 14px 34px -18px color-mix(in srgb, var(--gt-ink) 28%, transparent);
+  --gt-shadow-float: 0 10px 30px -8px color-mix(in srgb, var(--gt-ink) 22%, transparent);
   --gt-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --gt-fast: 160ms;
 }
 
 @media (min-width: 1024px) {
-  :root { --gt-header-h: 76px; }
+  :root { --gt-header-bar: 77px; --gt-header-h: 77px; }
 }

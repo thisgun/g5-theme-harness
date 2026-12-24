@@ -4,32 +4,23 @@ include_once('./_common.php');
 if (!defined('_INDEX_')) define('_INDEX_', true);
 
 include_once(G5_THEME_PATH.'/inc/gt.lib.php');
+include_once(G5_THEME_PATH.'/inc/gt.home.php');
+
+add_stylesheet('<link rel="stylesheet" href="'.G5_THEME_CSS_URL.'/gt.home.css">', 101);
+add_javascript('<script src="'.G5_THEME_JS_URL.'/theme.shop.list.js"></script>', 10); // 카드의 「담기」
 
 ob_start();
 gt_display_banner('메인', 'mainbanner.gt.skin.php'); // 관리자 「배너관리」의 메인 배너
 $gt_hero = trim(ob_get_clean());
-if ($gt_hero !== '') define('GT_HERO', true);
+// 글까지 그려 넣은 배너(is-plain)는 머리로 가리지 않는다
+if ($gt_hero !== '' && strpos($gt_hero, 'gt-hero is-plain') === false) define('GT_HERO', true);
 
 include_once(G5_THEME_SHOP_PATH.'/shop.head.php');
 echo $gt_hero;
 
-foreach (gt_shop_types() as $gt_type => $gt_item) {
-    $list = new item_list(GT_SHOP_SKIN_PATH.'/main.gt.skin.php', 4, 2, 600, 600);
-    $list->set_type($gt_type);
-    $list->set_view('it_cust_price', true);
-    $list->set_view('it_icon', true);
-    $list->set_view('star', true);
-    $gt_cards = trim($list->run());
-    if ($gt_cards === '') continue;
-?>
-<section class="gt-section" aria-labelledby="gt-type-<?php echo $gt_type; ?>">
-    <header class="gt-section__head gt-reveal">
-        <h2 id="gt-type-<?php echo $gt_type; ?>"><?php echo gt_e($gt_item['name']); ?></h2>
-        <a href="<?php echo gt_e($gt_item['url']); ?>">전체 보기<span class="gt-sr"> <?php echo gt_e($gt_item['name']); ?></span></a>
-    </header>
-    <?php echo $gt_cards; ?>
-</section>
-<?php
+$gt_types = gt_shop_types();
+foreach (array('quick', 'benefits', 'best', 'picks', 'sale', 'new', 'reviews') as $gt_section) {
+    include G5_THEME_PATH.'/inc/home/'.$gt_section.'.php';
 }
 
 include_once(G5_THEME_SHOP_PATH.'/shop.tail.php');

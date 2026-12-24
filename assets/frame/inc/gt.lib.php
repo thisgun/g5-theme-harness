@@ -56,7 +56,7 @@ function gt_category_items()
             if ($key === 'text' || empty($second['text'])) continue;
             $children[] = array('name' => $second['text']['ca_name'], 'url' => $second['text']['url'], 'target' => 'self', 'children' => array());
         }
-        $items[] = array('name' => $first['text']['ca_name'], 'url' => $first['text']['url'], 'target' => 'self', 'children' => $children);
+        $items[] = array('name' => $first['text']['ca_name'], 'url' => $first['text']['url'], 'target' => 'self', 'children' => $children, 'id' => $first['text']['ca_id']);
     }
     return $items;
 }
@@ -147,6 +147,17 @@ function gt_company()
     return array_filter(array_map('trim', $company), 'strlen');
 }
 
+/** 꼬리에 새 글을 보여 줄 게시판. 지금 보는 사람이 읽을 수 없거나 없는 게시판이면 빈 글자다. */
+function gt_news_board()
+{
+    global $gt_config, $member;
+
+    $table = preg_replace('/[^a-z0-9_]/i', '', isset($gt_config['news_board']) ? $gt_config['news_board'] : '');
+    if ($table === '' || !function_exists('latest')) return '';
+    $board = get_board_db($table, true);
+    return !empty($board['bo_table']) && $board['bo_list_level'] <= $member['mb_level'] ? $table : '';
+}
+
 function gt_link($item, $class = '')
 {
     $blank = isset($item['target']) && $item['target'] === 'blank';
@@ -177,6 +188,9 @@ function gt_icon($name)
         'search' => '<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>',
         'user'   => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>',
         'cart'   => '<path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6.5a3 3 0 016 0V8"/>',
+        'heart'  => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0112 7.4a4.2 4.2 0 017.5 2.4C19.5 15.4 12 20 12 20z"/>',
+        'percent' => '<circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="M18.5 5.5l-13 13"/>',
+        'plus'   => '<path d="M12 5v14M5 12h14"/>',
         'up'     => '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
         'prev'   => '<path d="M15 5l-7 7 7 7"/>',
         'next'   => '<path d="M9 5l7 7-7 7"/>',

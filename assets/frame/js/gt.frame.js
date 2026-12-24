@@ -1,4 +1,4 @@
-/* 머리(투명에서 불투명으로, 펼침 메뉴), 서랍과 검색 창, 맨 위로, 큰 배너의 동작 */
+/* 머리(투명에서 불투명으로, 펼침 메뉴), 서랍과 검색 창, 맨 위로, 큰 배너, 상품 줄, 탭, 장바구니 개수의 동작 */
 (function () {
   'use strict';
 
@@ -74,9 +74,13 @@
       menu.addEventListener('focusout', function (event) {
         if (event.relatedTarget && !menu.contains(event.relatedTarget)) set(menu, false);
       });
-      menu.addEventListener('keydown', function (event) {
-        if (event.key !== 'Escape' || !menu.classList.contains('is-open')) return;
-        (menu.querySelector(':scope > button, :scope > a')).focus();
+    });
+    // 마우스로 연 메뉴는 초점이 밖에 있으므로 문서 전체에서 받는다
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      menus.forEach(function (menu) {
+        if (!menu.classList.contains('is-open')) return;
+        if (menu.contains(document.activeElement)) menu.querySelector(':scope > button, :scope > a').focus();
         set(menu, false);
       });
     });
@@ -119,7 +123,11 @@
       pause.setAttribute('aria-pressed', String(paused));
     }
 
-    track.addEventListener('scroll', function () { if (now) now.textContent = String(index() + 1); }, { passive: true });
+    var bars = all('[data-gt-bar]', hero);
+    track.addEventListener('scroll', function () {
+      if (now) now.textContent = String(index() + 1);
+      bars.forEach(function (bar, order) { bar.classList.toggle('is-on', order === index()); });
+    }, { passive: true });
     hero.querySelector('[data-gt-prev]').addEventListener('click', function () { go(index() - 1); });
     hero.querySelector('[data-gt-next]').addEventListener('click', function () { go(index() + 1); });
     pause.addEventListener('click', function () { paused = !paused; showPaused(); });
@@ -132,13 +140,18 @@
       if (paused || held || document.hidden || hero.querySelector(':focus-visible')) return;
       go(index() + 1);
     }, HERO_INTERVAL);
-    window.addEventListener('resize', function () { track.scrollLeft = index() * track.clientWidth; });
+    setupDrag(track, function (from, distance) {
+      var step = Math.abs(distance) > track.clientWidth * 0.12 ? (distance < 0 ? 1 : -1) : 0;
+      go(Math.min(slides.length - 1, Math.max(0, Math.round(from / track.clientWidth) + step)));
+    });
+  }
 
-    // 손가락은 브라우저의 스크롤이 맡고, 마우스만 직접 끈다
+  // 손가락은 브라우저의 스크롤이 맡고, 마우스만 직접 끈다. settle(처음 자리, 끈 거리)이 놓았을 때 멈출 곳으로 보낸다
+  function setupDrag(track, settle) {
     var start = null;
     track.addEventListener('pointerdown', function (event) {
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
-      start = { x: event.clientX, left: track.scrollLeft, slide: index(), moved: false };
+      start = { x: event.clientX, left: track.scrollLeft, moved: false };
     });
     window.addEventListener('pointermove', function (event) {
       if (!start) return;
@@ -153,9 +166,7 @@
       var drag = start;
       start = null;
       if (!drag.moved) return;
-      var distance = event.clientX - drag.x;
-      var step = Math.abs(distance) > track.clientWidth * 0.12 ? (distance < 0 ? 1 : -1) : 0;
-      go(Math.min(slides.length - 1, Math.max(0, drag.slide + step)));
+      settle(drag.left, event.clientX - drag.x);
       setTimeout(function () { track.classList.remove('is-dragging'); }, reduced ? 0 : 450);
     });
     // 브라우저가 그림 끌기를 시작하면 pointerup 이 오지 않는다
@@ -170,11 +181,104 @@
     }, true);
   }
 
+  // 옆으로 미는 상품 줄. 더 갈 곳이 없는 쪽의 단추는 숨긴다
+  function setupRail(rail) {
+    var track = rail.querySelector('[data-gt-track]');
+    var prev = rail.querySelector('[data-gt-prev]');
+    var next = rail.querySelector('[data-gt-next]');
+    if (!track || !track.children.length) return;
+
+    function step() {
+      var second = track.children[1];
+      return second ? second.offsetLeft - track.children[0].offsetLeft : track.clientWidth;
+    }
+    function to(left) {
+      track.scrollTo({ left: Math.round(left / step()) * step(), behavior: reduced ? 'auto' : 'smooth' });
+    }
+    function update() {
+      var used = document.activeElement;
+      prev.hidden = track.scrollLeft < 2;
+      next.hidden = track.scrollLeft + track.clientWidth > track.scrollWidth - 2;
+      // 누르던 단추가 사라지면 초점을 잃으므로 반대쪽으로 옮긴다
+      if (used === next && next.hidden && !prev.hidden) prev.focus();
+      if (used === prev && prev.hidden && !next.hidden) next.focus();
+    }
+    function page() { return Math.max(1, Math.floor(track.clientWidth / step())) * step(); }
+
+    prev.addEventListener('click', function () { to(track.scrollLeft - page()); });
+    next.addEventListener('click', function () { to(track.scrollLeft + page()); });
+    track.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    setupDrag(track, function () { to(track.scrollLeft); });
+    update();
+  }
+
+  function setupTabs(list) {
+    var tabs = all('[role="tab"]', list);
+    function select(tab, focus) {
+      tabs.forEach(function (other) {
+        var on = other === tab;
+        other.setAttribute('aria-selected', String(on));
+        other.tabIndex = on ? 0 : -1;
+        document.getElementById(other.getAttribute('aria-controls')).hidden = !on;
+      });
+      if (focus) tab.focus();
+    }
+    tabs.forEach(function (tab, index) {
+      tab.addEventListener('click', function () { select(tab, false); });
+      tab.addEventListener('keydown', function (event) {
+        var to = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+        if (to === undefined) return;
+        event.preventDefault();
+        select(tabs[(to + tabs.length) % tabs.length], true);
+      });
+    });
+  }
+
+  // 목록의 「담기」는 코어의 스크립트가 맡고, 담은 뒤 장바구니 상자를 다시 불러온다. 그 답에 든 개수를 머리에도 옮긴다
+  function setupCartCount() {
+    var badge = document.querySelector('[data-gt-cart-count]');
+    if (!badge || !window.jQuery) return;
+    window.jQuery(document).ajaxSuccess(function (event, xhr, settings) {
+      if (String(settings.url).indexOf('action=refresh_cart') === -1) return;
+      var box = new DOMParser().parseFromString(xhr.responseText, 'text/html').querySelector('.cart-count');
+      if (!box) return;
+      var count = parseInt(box.textContent, 10) || 0;
+      badge.textContent = String(count);
+      badge.hidden = count < 1;
+    });
+  }
+
+  // 옵션이 있는 상품의 「담기」 창: 열리면 첫 칸으로, 닫히면 누른 단추로 초점을 돌리고 Esc 로 닫는다
+  function setupCartLayer() {
+    if (!window.jQuery || !document.querySelector('.gt-card .btn_cart')) return;
+    var opener = null;
+    function layer() { return document.querySelector('.gt-card .sct_cartop'); }
+    document.addEventListener('click', function (event) {
+      var button = event.target.closest('.gt-card .btn_cart');
+      if (button) opener = button;
+      if (event.target.closest('.cartopt_close_btn') && opener) setTimeout(function () { opener.focus(); }, 0);
+    });
+    window.jQuery(document).ajaxSuccess(function (event, xhr, settings) {
+      if (String(settings.data).indexOf('action=get_item_option') === -1) return;
+      var first = layer() && layer().querySelector('select');
+      if (first) first.focus();
+    });
+    document.addEventListener('keydown', function (event) {
+      var close = event.key === 'Escape' && layer() && layer().querySelector('.cartopt_close_btn');
+      if (close) close.click();
+    });
+  }
+
   function start() {
     setupHeader();
     setupMenus();
     setupDialogs();
+    setupCartCount();
+    setupCartLayer();
     all('[data-gt-hero]').forEach(setupHero);
+    all('[data-gt-rail]').forEach(setupRail);
+    all('[data-gt-tabs]').forEach(setupTabs);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

@@ -1,0 +1,173 @@
+// 한 화면을 재는 함수. check_site.py 가 브라우저 안에서 부른다. 읽기만 한다
+() => {
+  const view = document.documentElement.clientWidth;
+  const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
+  const shown = e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1; };
+  const clipped = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') return true; } return false; };
+  const wide = [...document.body.querySelectorAll('*')].filter(e => shown(e) && e.getBoundingClientRect().right > view + 1 && !clipped(e));
+  const outer = wide.filter(e => !wide.includes(e.parentElement));
+  const fonts = new Map();
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const e = n.parentElement;
+    if (!n.textContent.trim() || !shown(e) || /^(SCRIPT|STYLE|NOSCRIPT)$/.test(e.tagName)) continue;
+    const first = getComputedStyle(e).fontFamily.split(',')[0].replace(/["']/g, '').trim();
+    if (!/^(pretendard|fontawesome)/i.test(first) && !fonts.has(first)) fonts.set(first, name(e));
+  }
+  // 글이 한두 글자씩 끊겨 세로로 눌린 자리
+  const squeezed = [...document.body.querySelectorAll('td, th, li, a, p, span, strong, h1, h2, h3, h4')].filter(e => {
+    const text = [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join('');
+    if (text.length < 4 || !shown(e)) return false;
+    const range = document.createRange(); range.selectNodeContents(e);
+    const tops = new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top / 4)));
+    const s = getComputedStyle(e);
+    const room = e.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+    return tops.size >= 3 && Math.min(room, e.closest('td, th, li, div').clientWidth) < 56;
+  });
+  // 바탕색과 거의 같은 글자색. 바탕을 확실히 아는 글자만 잰다(사진 위와 떠 있는 요소는 건너뛴다)
+  // color-mix() 나 oklch() 로 만든 색은 계산값도 rgb() 가 아니므로, 한 점을 칠해 보고 읽는다
+  const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const painted = new Map();
+  const paint = text => {
+    if (!painted.has(text)) { pen.clearRect(0, 0, 1, 1); pen.fillStyle = text; pen.fillRect(0, 0, 1, 1); const d = pen.getImageData(0, 0, 1, 1).data; painted.set(text, [d[0], d[1], d[2], d[3] / 255]); }
+    return painted.get(text);
+  };
+  const rgb = text => { if (!/^rgba?\(/.test(text)) return CSS.supports('color', text) ? paint(text) : null; const v = text.match(/[\d.]+/g).map(Number); return [v[0], v[1], v[2], v[3] ?? 1]; };
+  const light = c => { const [r, g, b] = c.map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; };
+  const media = [...document.querySelectorAll('img, video, canvas, iframe')].filter(shown).map(e => e.getBoundingClientRect());
+  const backdrop = e => {
+    for (let p = e; p; p = p.parentElement) {
+      const s = getComputedStyle(p), c = rgb(s.backgroundColor);
+      if (s.backgroundImage !== 'none' || s.opacity !== '1' || !c || (c[3] > 0 && c[3] < 1)) return null;
+      if (c[3] === 1) return c;
+      if (/absolute|fixed|sticky/.test(s.position)) return null;
+    }
+    return [255, 255, 255, 1];
+  };
+  const faint = [...document.body.querySelectorAll('*')].filter(e => {
+    if (!shown(e) || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(e.tagName) || e.closest('svg, :disabled')) return false;
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return false;
+    const box = e.getBoundingClientRect(), ink = rgb(getComputedStyle(e).color), back = backdrop(e);
+    if (!ink || !back || media.some(m => m.left < box.right && m.right > box.left && m.top < box.bottom && m.bottom > box.top)) return false;
+    const [a, b] = [light(ink.slice(0, 3).map((v, i) => v * ink[3] + back[i] * (1 - ink[3]))), light(back.slice(0, 3))];
+    return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) < 1.7;
+  });
+  // 화면에 실제로 칠해지는 글줄과 그림. 잘려서 보이지 않는 부분은 뺀다
+  const paints = c => { const v = rgb(c); return !!v && v[3] > 0; };
+  const boxed = s => paints(s.backgroundColor) || s.backgroundImage !== 'none' || ['Top', 'Bottom'].some(d => parseFloat(s['border' + d + 'Width']) > 0 && paints(s['border' + d + 'Color']));
+  const seenPart = (e, r) => {
+    let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+    for (let p = e; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p);
+      if (s.opacity === '0' || s.position === 'fixed' || p.tagName === 'DIALOG' || s.clip !== 'auto' || s.clipPath !== 'none') return null;
+      if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
+      const box = p.getBoundingClientRect();
+      if (s.overflowX !== 'visible') [left, right] = [Math.max(left, box.left), Math.min(right, box.right)];
+      if (s.overflowY !== 'visible') [top, bottom] = [Math.max(top, box.top), Math.min(bottom, box.bottom)];
+    }
+    return right - left > 2 && bottom - top > 2 ? { left, top, right, bottom } : null;
+  };
+  const lines = [];
+  const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = words.nextNode(); n; n = words.nextNode()) {
+    const e = n.parentElement;
+    if (!n.textContent.trim() || !shown(e) || /^(SCRIPT|STYLE|NOSCRIPT|OPTION|TEXTAREA)$/.test(e.tagName)) continue;
+    const range = document.createRange(); range.selectNodeContents(n);
+    for (const r of range.getClientRects()) {
+      const part = r.width > 2 && r.height > 2 && seenPart(e, r);
+      if (part) lines.push({ e, text: n.textContent.trim(), ...part });
+    }
+  }
+  const quote = l => name(l.e) + ' 「' + l.text.slice(0, 12) + '」';
+
+  // 글 위에 다른 글이 겹친 자리. 글자의 위아래 여백은 빼고 재고, 위에 놓인 쪽의 상자가 아래 글줄을 통째로 가리면 덮은 것이지 겹친 것이 아니다
+  const covers = (e, common, under) => {
+    for (let p = e; p && p !== common; p = p.parentElement) {
+      const s = getComputedStyle(p), c = rgb(s.backgroundColor), box = p.getBoundingClientRect();
+      if (((c && c[3] >= .5) || s.backgroundImage !== 'none') && box.left <= under.left + 2 && box.right >= under.right - 2 && box.top <= under.top + 2 && box.bottom >= under.bottom - 2) return true;
+    }
+    return false;
+  };
+  const layer = (e, common) => { for (let p = e, z = 0; ; p = p.parentElement) { if (!p || p === common) return z; const s = getComputedStyle(p); if (s.position !== 'static') z = parseInt(s.zIndex) || z || .5; } };
+  const above = (a, b, common) => { const d = layer(a, common) - layer(b, common); return d ? d > 0 : !!(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); };
+  const cores = lines.map(l => { const cut = (l.bottom - l.top) * .2; return { ...l, top: l.top + cut, bottom: l.bottom - cut }; }).sort((a, b) => a.top - b.top);
+  const overlap = new Map();
+  cores.forEach((a, i) => {
+    for (let k = i + 1; k < cores.length && cores[k].top < a.bottom; k++) {
+      const b = cores[k];
+      if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - b.top;
+      const smaller = Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top));
+      if (w < 4 || h < 3 || w * h < smaller * .2) continue;
+      let common = a.e; while (!common.contains(b.e)) common = common.parentElement;
+      const key = name(a.e) + name(b.e);
+      const [top, under] = above(a.e, b.e, common) ? [a, b] : [b, a];
+      if (!overlap.has(key) && !covers(top.e, common, under)) overlap.set(key, quote(a) + ' ↔ ' + quote(b));
+    }
+  });
+
+  // 바탕이나 테두리가 있는 상자의 위아래로 흘러나온 글과 그림. 테두리에 걸쳐 놓은 이름표는 문제가 아니다
+  const icons = [...document.body.querySelectorAll('img, i, a, span')].filter(e => shown(e) && (e.tagName === 'IMG' || /url\(/.test(getComputedStyle(e).backgroundImage)))
+    .map(e => ({ e, text: e.getAttribute('alt') || e.title || '그림', part: seenPart(e, e.getBoundingClientRect()) })).filter(l => l.part).map(l => ({ e: l.e, text: l.text, ...l.part }));
+  const spill = new Map();
+  for (const l of [...lines, ...icons]) {
+    const middle = (l.top + l.bottom) / 2;
+    for (let p = l.e; p && p !== document.body; p = p.parentElement) {
+      const s = getComputedStyle(p), box = p.getBoundingClientRect();
+      if (s.display !== 'inline' && boxed(s) && (middle > box.bottom + 1 || l.bottom < box.top)) { if (!spill.has(p)) spill.set(p, quote(l) + ' → ' + name(p)); break; }
+      if (/absolute|fixed/.test(s.position)) break;
+    }
+  }
+
+  // 본문의 양옆 여백을 넘어간 상자. 옆으로 미는 줄과 바탕 없는 짜임 상자는 문제가 아니다
+  const page = document.querySelector('#container.gt-main--page');
+  const past = [];
+  if (page) {
+    const s = getComputedStyle(page), box = page.getBoundingClientRect();
+    const [from, to] = [box.left + parseFloat(s.paddingLeft), box.right - parseFloat(s.paddingRight)];
+    for (const e of page.querySelectorAll('*')) {
+      const r = e.getBoundingClientRect(), over = Math.max(r.right - to, from - r.left), own = getComputedStyle(e);
+      if (over <= 2 || !shown(e) || clipped(e) || r.right <= 0 || past.some(([p]) => p.contains(e))) continue;
+      if (!boxed(own) && !/^(IMG|INPUT|SELECT|TEXTAREA|BUTTON)$/.test(e.tagName)) continue;
+      let floats = false; for (let p = e; p && p !== page; p = p.parentElement) floats ||= /absolute|fixed/.test(getComputedStyle(p).position);
+      if (!floats) past.push([e, over]);
+    }
+  }
+
+  // 테마의 색 변수(--gt-…)에 없는 색 계열. 다른 회사의 단추와 글쓴이가 꾸민 본문은 보지 않는다
+  const hue = c => { const [r, g, b] = c.map(v => v / 255), x = Math.max(r, g, b), d = x - Math.min(r, g, b); if (d < .045) return null;
+    return (60 * (x === r ? (g - b) / d : x === g ? (b - r) / d + 2 : (r - g) / d + 4) + 360) % 360; };
+  const rules = [...document.styleSheets].flatMap(sheet => { try { return [...sheet.cssRules]; } catch { return []; } }).filter(r => r.selectorText === ':root');
+  const probe = document.body.appendChild(document.createElement('i'));
+  const known = rules.flatMap(r => [...r.style].filter(p => p.startsWith('--gt-'))).map(p => {
+    probe.style.color = ''; probe.style.color = `var(${p}, transparent)`;
+    return CSS.supports('color', getComputedStyle(probe).getPropertyValue(p).trim()) ? rgb(getComputedStyle(probe).color) : null;
+  }).filter(c => c && c[3] > 0).map(c => hue(c.slice(0, 3))).filter(h => h !== null);
+  probe.remove();
+  const strange = c => { const v = rgb(c); if (!v || v[3] < .1) return false; const h = hue(v.slice(0, 3)); return h !== null && !known.some(k => Math.min(Math.abs(k - h), 360 - Math.abs(k - h)) <= 35); };
+  const offTone = new Map();
+  if (known.length) for (const e of document.body.querySelectorAll('*')) {
+    if (!shown(e) || e.closest('svg, iframe, [class*="sns"], [id*="sns"], [class*="pay"], [id*="settle"], #bo_v_con, #sit_inf_explan, #ctt_con, #ans_con, .sit_use_p, .sit_qa_con, .review_detail, .con_inner, .hd_pops_con')) continue;
+    const s = getComputedStyle(e), text = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
+    const [what, c] = text && strange(s.color) ? ['글', s.color] : strange(s.backgroundColor) ? ['바탕', s.backgroundColor]
+      : parseFloat(s.borderTopWidth) > 0 && strange(s.borderTopColor) ? ['테두리', s.borderTopColor] : parseFloat(s.borderBottomWidth) > 0 && strange(s.borderBottomColor) ? ['테두리', s.borderBottomColor] : [];
+    if (what && !offTone.has(what + c)) offTone.set(what + c, name(e) + ' ' + what + ' ' + c);
+  }
+  const inHead = [...document.querySelectorAll('.gt-header')].length;
+  return {
+    overflow: document.documentElement.scrollWidth - view,
+    wide: outer.slice(0, 6).map(e => name(e) + ' ' + Math.round(e.getBoundingClientRect().right - view) + 'px'),
+    squeezed: squeezed.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    faint: faint.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    overlap: [...overlap.values()].slice(0, 4),
+    spill: [...spill.values()].slice(0, 4),
+    edge: past.slice(0, 4).map(([e, over]) => name(e) + ' ' + Math.round(over) + 'px'),
+    offTone: [...offTone.values()].slice(0, 6),
+    fonts: [...fonts].slice(0, 4).map(([f, e]) => f + ' (' + e + ')'),
+    images: [...document.images].filter(i => i.complete && !i.naturalWidth && i.currentSrc && shown(i)).slice(0, 4).map(i => i.currentSrc),
+    h1: document.querySelectorAll('h1').length,
+    header: inHead,
+    coreSkins: [...new Set([...document.styleSheets].map(s => (s.href || '').match(/^https?:\/\/[^/]+(?:\/(?!theme\/)[^/]+)*?\/(skin\/\w+\/[^/]+)\//)).filter(m => m && !m[0].includes('/theme/')).map(m => m[1]))],
+    themes: [...new Set([...document.styleSheets].map(s => (s.href || '').match(/\/theme\/([^/]+)\//)).filter(Boolean).map(m => m[1]))],
+  };
+}

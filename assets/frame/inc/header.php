@@ -6,11 +6,17 @@ if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
  * GT_HERO 가 정의된 화면(첫 화면에 큰 그림이 있는 홈)에서는 그림 위에 투명하게 떠 있다가 스크롤하면 바탕이 생긴다.
  */
 include_once(G5_THEME_PATH.'/inc/gt.lib.php');
+include_once(G5_THEME_PATH.'/inc/gt.home.php');
 
 $gt_is_shop = gt_is_shop_page();
 $gt_categories = $gt_is_shop ? gt_category_items() : array();
 $gt_nav = $gt_is_shop ? gt_shop_types() : gt_menu_items();
 $gt_q = isset($_GET[$gt_is_shop ? 'q' : 'stx']) && is_string($_GET[$gt_is_shop ? 'q' : 'stx']) ? clean_xss_tags($_GET[$gt_is_shop ? 'q' : 'stx'], 1, 1) : '';
+$gt_quick = $gt_is_shop ? array_merge($gt_nav, $gt_categories) : $gt_nav; // 휴대폰에서 옆으로 미는 메뉴
+$gt_notice = array('name' => $gt_config['notice_text'], 'url' => $gt_config['notice_url']);
+if ($gt_notice['name'] === '' && $gt_first_benefit = current(gt_benefits())) {
+    $gt_notice = array('name' => $gt_first_benefit['title'], 'url' => $gt_first_benefit['url']);
+}
 $gt_cart_count = gt_uses_shop() ? (int) get_boxcart_datas_count() : 0;
 ?>
 <a class="gt-skip" href="#container">본문 바로가기</a>
@@ -18,9 +24,17 @@ $gt_cart_count = gt_uses_shop() ? (int) get_boxcart_datas_count() : 0;
 <?php
 if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이어
 ?>
-<?php if ($gt_config['notice_text'] !== '') { ?>
-<p class="gt-notice"><?php echo $gt_config['notice_url'] !== '' ? gt_link(array('name' => $gt_config['notice_text'], 'url' => $gt_config['notice_url'])) : gt_e($gt_config['notice_text']); ?></p>
-<?php } ?>
+<div class="gt-band">
+    <div class="gt-band__in">
+        <?php if ($gt_notice['name'] !== '') { ?>
+        <p class="gt-band__notice"><?php echo $gt_notice['url'] !== '' ? gt_link($gt_notice) : gt_e($gt_notice['name']); ?></p>
+        <?php } ?>
+        <ul class="gt-band__links">
+            <?php foreach (gt_account_links() as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?>
+            <?php foreach (array_slice(gt_support_links(), 0, 3) as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?>
+        </ul>
+    </div>
+</div>
 <header class="gt-header<?php echo defined('GT_HERO') ? ' gt-header--over' : ''; ?>" data-gt-header>
     <div class="gt-header__in">
         <button type="button" class="gt-header__btn gt-header__menu" data-gt-open="gt-drawer" aria-haspopup="dialog"><?php echo gt_icon('menu'); ?><span class="gt-sr">전체 메뉴</span></button>
@@ -30,7 +44,7 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
             <ul>
                 <?php if ($gt_categories) { ?>
                 <li class="gt-nav__item gt-nav__item--mega" data-gt-menu>
-                    <button type="button" class="gt-nav__link" aria-expanded="false">카테고리</button>
+                    <button type="button" class="gt-nav__link gt-nav__all" aria-expanded="false"><?php echo gt_icon('menu'); ?>전체 카테고리</button>
                     <div class="gt-mega">
                         <ul class="gt-mega__in">
                             <?php foreach ($gt_categories as $gt_item) { ?>
@@ -45,8 +59,8 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
                     </div>
                 </li>
                 <?php } ?>
-                <?php foreach ($gt_nav as $gt_item) { ?>
-                <li class="gt-nav__item"<?php echo $gt_item['children'] ? ' data-gt-menu' : ''; ?>>
+                <?php foreach ($gt_nav as $gt_key => $gt_item) { ?>
+                <li class="gt-nav__item<?php echo $gt_is_shop && $gt_key === 5 ? ' is-sale' : ''; // 5 는 할인상품 ?>"<?php echo $gt_item['children'] ? ' data-gt-menu' : ''; ?>>
                     <?php echo gt_link($gt_item, 'gt-nav__link'); ?>
                     <?php if ($gt_item['children']) { ?>
                     <div class="gt-sub"><ul><?php foreach ($gt_item['children'] as $gt_child) echo '<li>'.gt_link($gt_child).'</li>'; ?></ul></div>
@@ -60,7 +74,14 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
         </nav>
 
         <div class="gt-header__tools">
-            <button type="button" class="gt-header__btn" data-gt-open="gt-search" aria-haspopup="dialog"><?php echo gt_icon('search'); ?><span class="gt-sr">검색</span></button>
+            <?php if ($gt_is_shop) { ?>
+            <form class="gt-find" method="get" action="<?php echo G5_SHOP_URL; ?>/search.php" role="search">
+                <label for="gt-find-input" class="gt-sr">상품 검색</label>
+                <input type="search" id="gt-find-input" name="q" value="<?php echo gt_e(stripslashes($gt_q)); ?>" minlength="2" maxlength="40" required placeholder="상품을 찾아보세요" autocomplete="off">
+                <button type="submit"><?php echo gt_icon('search'); ?><span class="gt-sr">검색하기</span></button>
+            </form>
+            <?php } ?>
+            <button type="button" class="gt-header__btn gt-header__search<?php echo $gt_is_shop ? '' : ' is-only'; ?>" data-gt-open="gt-search" aria-haspopup="dialog"><?php echo gt_icon('search'); ?><span class="gt-sr">검색</span></button>
             <div class="gt-account" data-gt-menu>
                 <button type="button" class="gt-header__btn" aria-expanded="false"><?php echo gt_icon('user'); ?><span class="gt-sr"><?php echo $is_member ? '회원 메뉴' : '로그인과 회원가입'; ?></span></button>
                 <div class="gt-sub gt-sub--end">
@@ -69,10 +90,16 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
                 </div>
             </div>
             <?php if (gt_uses_shop()) { ?>
-            <a class="gt-header__btn gt-header__cart" href="<?php echo G5_SHOP_URL; ?>/cart.php"><?php echo gt_icon('cart'); ?><span class="gt-sr">장바구니</span><?php if ($gt_cart_count > 0) { ?><span class="gt-header__count"><?php echo $gt_cart_count; ?></span><?php } ?></a>
+            <a class="gt-header__btn gt-header__wish" href="<?php echo G5_SHOP_URL; ?>/wishlist.php"><?php echo gt_icon('heart'); ?><span class="gt-sr">위시리스트</span></a>
+            <a class="gt-header__btn gt-header__cart" href="<?php echo G5_SHOP_URL; ?>/cart.php"><?php echo gt_icon('cart'); ?><span class="gt-sr">장바구니</span><span class="gt-header__count" data-gt-cart-count<?php echo $gt_cart_count > 0 ? '' : ' hidden'; ?>><?php echo $gt_cart_count; ?></span></a>
             <?php } ?>
         </div>
     </div>
+    <?php if ($gt_quick) { ?>
+    <nav class="gt-quickrow" aria-label="빠른 메뉴">
+        <ul><?php foreach ($gt_quick as $gt_key => $gt_item) echo '<li>'.gt_link($gt_item, $gt_is_shop && $gt_item['url'] === shop_type_url(5) ? 'is-sale' : '').'</li>'; ?></ul>
+    </nav>
+    <?php } ?>
 </header>
 
 <dialog id="gt-search" class="gt-search" aria-label="검색">
@@ -96,7 +123,7 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
     <ul class="gt-drawer__account"><?php foreach (gt_account_links() as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?></ul>
     <nav aria-label="전체 메뉴">
         <?php if ($gt_is_shop && $gt_nav) { ?>
-        <ul class="gt-drawer__quick"><?php foreach ($gt_nav as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?></ul>
+        <ul class="gt-drawer__quick"><?php foreach ($gt_nav as $gt_item) echo '<li>'.gt_link($gt_item, $gt_item['url'] === shop_type_url(5) ? 'is-sale' : '').'</li>'; ?></ul>
         <?php } ?>
         <ul class="gt-drawer__list">
             <?php foreach ($gt_is_shop ? $gt_categories : $gt_nav as $gt_item) { ?>
