@@ -1,0 +1,78 @@
+/*
+ * 움직임 — 스크롤 등장과 카드 떠오름. PHP 파일에는 클래스만 단다.
+ *   gt-reveal        이 요소가 화면에 들어올 때마다(내릴 때도 올릴 때도) 아래에서 떠오른다
+ *   gt-reveal-group  이 요소의 자식들이 저마다 떠오른다. 함께 들어온 자식은 차례로 나온다(카드 격자, 머리글 묶음)
+ *   gt-lift          마우스를 올리면 살짝 떠오른다(누를 수 있는 카드)
+ * 숨김은 스크립트(js/gt.reveal.js)가 문서 뿌리에 `data-reveal-ready` 를 단 뒤에만 적용된다. 스크립트가 돌지 않는
+ * 곳(스크립트를 끈 브라우저, 움직임 줄이기 설정)에서는 내용이 처음부터 보인다.
+ * 등장은 전환이 아니라 애니메이션으로 한다 — 끝나면 요소에 아무것도 남지 않아 gt-lift 의 전환과 부딪히지 않는다.
+ */
+:root {
+  --gt-motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --gt-motion-reveal: 700ms;
+  --gt-motion-shift: 1.5rem;
+  --gt-motion-step: 80ms;
+  --gt-motion-hover: 240ms;
+}
+
+/* 이동 거리는 40px 까지다 — 스크립트의 아래쪽 여유(BOTTOM_INSET)보다 크면 막 들어온 요소가 첫 장면에서 화면 밖으로 밀려나
+   꺼졌다 켜졌다를 되풀이한다 */
+@keyframes gt-reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(min(var(--gt-motion-shift), 40px));
+  }
+}
+
+/* 숨긴 요소는 자리를 옮기지 않는다 — 스크립트가 재는 위치가 숨길 때와 띄울 때 달라지면 화면 끝에서 켜졌다 꺼졌다 한다.
+   초점이 든 요소는 화면 끝에 걸려 있어도 보인다 */
+html[data-reveal-ready] .gt-reveal:not([data-revealed]):not(:focus-within),
+html[data-reveal-ready] .gt-reveal-group > :not([data-revealed]):not(:focus-within) {
+  opacity: 0;
+}
+
+/* 이미 보이던 요소(instant)는 움직이지 않는다 */
+html[data-reveal-ready] .gt-reveal[data-revealed]:not([data-revealed='instant']),
+html[data-reveal-ready] .gt-reveal-group > [data-revealed]:not([data-revealed='instant']) {
+  /* 한 줄로 줄여 쓰지 않는다 — 줄여 쓴 animation 은 아래의 차례 간격(animation-delay)을 0 으로 되돌린다 */
+  animation-name: gt-reveal-in;
+  animation-duration: var(--gt-motion-reveal);
+  animation-timing-function: var(--gt-motion-ease);
+  animation-fill-mode: backwards;
+}
+
+html[data-reveal-ready] .gt-reveal-group > [data-revealed='1'] { animation-delay: calc(var(--gt-motion-step) * 1); }
+html[data-reveal-ready] .gt-reveal-group > [data-revealed='2'] { animation-delay: calc(var(--gt-motion-step) * 2); }
+html[data-reveal-ready] .gt-reveal-group > [data-revealed='3'] { animation-delay: calc(var(--gt-motion-step) * 3); }
+html[data-reveal-ready] .gt-reveal-group > [data-revealed='4'] { animation-delay: calc(var(--gt-motion-step) * 4); }
+html[data-reveal-ready] .gt-reveal-group > [data-revealed='5'] { animation-delay: calc(var(--gt-motion-step) * 5); }
+html[data-reveal-ready] .gt-reveal-group > [data-revealed='6'] { animation-delay: calc(var(--gt-motion-step) * 6); }
+
+.gt-lift {
+  transition: transform var(--gt-motion-hover) var(--gt-motion-ease), box-shadow var(--gt-motion-hover) var(--gt-motion-ease);
+}
+
+@media (hover: hover) {
+  .gt-lift:hover {
+    transform: translateY(-0.25rem);
+    box-shadow: 0 1rem 2rem -1rem rgb(0 0 0 / 0.28);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gt-lift {
+    transition: none;
+  }
+
+  .gt-lift:hover {
+    transform: none;
+  }
+}
+
+/* 인쇄할 때는 아직 등장하지 않은 구역도 보인다 */
+@media print {
+  html[data-reveal-ready] .gt-reveal:not([data-revealed]):not(:focus-within),
+  html[data-reveal-ready] .gt-reveal-group > :not([data-revealed]):not(:focus-within) {
+    opacity: 1;
+  }
+}

@@ -1,0 +1,24 @@
+<?php
+if (!defined('_INDEX_')) define('_INDEX_', true);
+if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
+
+if (G5_COMMUNITY_USE === false) {
+    include_once(G5_THEME_SHOP_PATH.'/index.php');
+    return;
+}
+
+include_once(G5_THEME_PATH.'/head.php');
+
+// 지금 보는 사람이 읽을 수 있는 게시판만 보여 준다
+$gt_boards = array();
+$gt_result = sql_query(" select a.bo_table, a.bo_subject
+            from {$g5['board_table']} a left join {$g5['group_table']} b on (a.gr_id = b.gr_id)
+            where a.bo_device <> 'mobile' and a.bo_list_level <= '".(int) $member['mb_level']."' ".($is_admin ? '' : " and a.bo_use_cert = '' ")."
+            order by b.gr_order, a.bo_order ");
+while ($gt_row = sql_fetch_array($gt_result)) $gt_boards[] = $gt_row['bo_table'];
+?>
+<section class="gt-section gt-boards gt-reveal-group" aria-label="최신 글">
+    <?php foreach ($gt_boards as $gt_board) echo latest('theme/gt_list', $gt_board, 5, 40); ?>
+</section>
+<?php
+include_once(G5_THEME_PATH.'/tail.php');

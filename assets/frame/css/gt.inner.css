@@ -1,0 +1,179 @@
+/*
+ * 기본 테마에서 복제한 안쪽 화면(게시판, 회원, 쇼핑)을 테마의 폭과 좁은 화면에 맞춘다.
+ * 스킨 파일은 고치지 않는다. 코어가 보안 수정을 내놓았을 때 원본 파일로 바꿔도 모양이 그대로 남게 하려는 것이다.
+ */
+#container .shop-content { float: none; width: auto; min-width: 0; margin: 0; padding: 0; }
+#container table { max-width: 100%; }
+#container :is(.frm_input, select, .sch_input) { max-width: 100%; }
+/* 휴대폰은 16px 보다 작은 입력 칸을 누르면 화면을 확대한다 */
+@media (max-width: 767px) { :is(input[type="text"], input[type="password"], input[type="tel"], input[type="email"], input[type="search"], input[type="number"], select, textarea) { font-size: 16px !important; } }
+
+/* 상품 목록: 고정 칸 대신 화면 폭에 맞는 격자 */
+#container .sct:is(.sct_10, .sct_20, .sct_30, .smt_10, .smt_20) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; margin: 24px 0 0; }
+#container .sct:is(.sct_10, .sct_20, .sct_30, .smt_10, .smt_20)::after { content: none; }
+#container .sct:is(.sct_10, .sct_20, .sct_30, .smt_10, .smt_20) > .sct_li { float: none; width: auto !important; margin: 0; padding: 0; clear: none; }
+@media (min-width: 768px) { #container .sct:is(.sct_10, .sct_20, .sct_30, .smt_10, .smt_20) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 20px; } }
+@media (min-width: 1024px) { #container .sct:is(.sct_10, .sct_20, .sct_30, .smt_10, .smt_20) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 48px 24px; } }
+#container .sct_10 .sct_img { overflow: hidden; border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+#container .sct_10 .sct_img img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+#container .sct_10 .sct_txt { margin: 8px 0 2px; padding: 0; border: 0; font-size: 15px; font-weight: 500; line-height: 1.45; word-break: keep-all; }
+#container .sct_10 .sct_basic { overflow: hidden; margin: 0; color: var(--gt-ink-2); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+#container .sct_10 .sct_bottom { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+#container .sct_10 .sct_cost { grid-column: 1 / -1; margin: 6px 0; font-size: 16px; font-variant-numeric: tabular-nums; }
+#container .sct_10 .sct_dict { font-size: 13px; }
+#container .sct_10 .sct_op_btn { position: static; grid-column: 2; }
+#container .sct_10 .sct_op_btn > button { width: 32px; height: 32px; }
+@media (max-width: 767px) {
+  #container .sct_40 .sct_li { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 0 16px; width: auto !important; padding: 16px 0; }
+  #container .sct_40 .sct_img { float: none; margin: 0; }
+  #container .sct_40 .sct_img img { width: 112px; height: auto; }
+  #container .sct_40 .sct_cost, #container .sct_40 .sct_op_btn { position: static; margin: 4px 0; }
+}
+
+/* 분류 목록의 머리: 자리(분류 경로), 하위 분류, 정렬 */
+#container #sct_location { position: static; float: none; display: block; padding: 0; margin: -16px 0 20px; }
+#container #sct_ct_1, #container .sct_ct { border: 0; padding: 0; background: none; }
+#container :is(#sct_ct_1, .sct_ct) ul { display: flex; flex-wrap: wrap; gap: 8px; }
+#container :is(#sct_ct_1, .sct_ct) li { float: none; width: auto; margin: 0; padding: 0; }
+#container :is(#sct_ct_1, .sct_ct) li a { display: block; padding: 8px 14px; border: 1px solid var(--gt-line); border-radius: 20px; font-weight: 500; line-height: 1.4; }
+#container :is(#sct_ct_1, .sct_ct) li a:hover { border-color: var(--gt-ink); }
+#container #sct_sortlst { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 0; padding: 4px 0; border: 0; border-bottom: 1px solid var(--gt-line); background: none; }
+#container #sct_sort { float: none; }
+#container #sct_sort ul { display: flex; flex-wrap: wrap; }
+#container #sct_lst { float: none; flex: none; }
+
+/* 상품 상세 */
+#container #sit_ov_wrap { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; width: auto; padding: 0; border: 0; }
+#container #sit_ov_wrap::after { content: none; }
+#container :is(#sit_pvi, #sit_ov) { float: none; width: auto; height: auto !important; min-width: 0; min-height: 0; margin: 0; }
+#container #sit_ov { padding: 0; border: 0; }
+#container #sit_pvi_big { position: relative; float: none; width: auto; height: auto; overflow: hidden; border-radius: var(--gt-radius); background: var(--gt-surface-2); }
+#container #sit_pvi_big img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+#container #sit_pvi_thumb { float: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#container #sit_pvi_thumb li { margin: 0; }
+#container #sit_pvi_thumb img { display: block; border-radius: 4px; }
+#container #sit_title { font-size: clamp(22px, 1.1rem + 1vw, 30px); letter-spacing: -0.02em; line-height: 1.35; word-break: keep-all; }
+#container #sit_ov .sit_opt_prc { width: auto; min-width: 100px; }
+#container #sit_ov_btn { display: flex; gap: 8px; }
+#container #sit_ov_btn > * { float: none; margin: 0; }
+#container #sit_ov_btn > button { flex: 1; width: auto; min-width: 0; }
+#container #sit_siblings { border: 0; }
+@media (min-width: 1024px) { #container #sit_ov_wrap { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; } }
+/* 상세 설명과 따라오는 구매 상자. 좁은 화면은 위의 구매 상자와 겹치므로 접는다 */
+#container #sit_info { display: block; width: auto; min-height: 0; border: 0; }
+#container #sit_info :is(img, iframe, video) { max-width: 100%; }
+#container #sit_info img { height: auto; }
+#container #sit_tab { display: block; width: auto; min-width: 0; }
+#container #sit_tab .tab_tit { display: flex; overflow-x: auto; padding: 0; scrollbar-width: none; }
+#container #sit_tab .tab_tit li { float: none; flex: 1 0 auto; }
+#container #sit_tab .tab_tit li button { padding: 6px 12px; font-size: 15px; }
+#container #sit_tab .tab_con { padding: 24px 0; }
+#container #sit_tab .tab_tit li .selected::after { height: 2px; }
+#container #sit_buy { display: none; }
+@media (min-width: 1024px) {
+  #container #sit_info { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 40px; align-items: start; }
+  #container #sit_tab .tab_tit li { flex: 0 0 auto; }
+  #container #sit_buy { display: block; position: sticky; top: calc(var(--gt-header-h) + 24px); width: auto; border: 1px solid var(--gt-line); border-radius: var(--gt-radius); }
+}
+/* 관련 상품: 여섯 칸 고정 슬라이더를 옆으로 미는 줄로 바꾼다. 슬라이더가 요소에 적는 폭과 자리를 덮으려면 !important 가 있어야 한다 */
+#container #sit_rel { padding: 32px 0 0; border: 0; border-top: 1px solid var(--gt-line); }
+#container #sit_rel h2 { margin: 0 0 20px; font-size: 22px; text-align: left; }
+#container #sit_rel .bx-wrapper { max-width: none !important; }
+#container #sit_rel .bx-viewport { height: auto !important; overflow-x: auto !important; scroll-snap-type: x proximity; }
+#container #sit_rel .scr_10 { display: flex; gap: 16px; width: max-content !important; transform: none !important; }
+#container #sit_rel .scr_10 > li { float: none !important; width: clamp(140px, 18vw, 220px) !important; margin: 0 !important; scroll-snap-align: start; }
+#container #sit_rel :is(.bx-clone, .bx-controls) { display: none; }
+
+/* 주문·장바구니·마이페이지의 두 칸 짜임 */
+#container :is(.sod_left, .sod_right, #smb_my_ov, #smb_my_list) { float: none; display: block; width: auto; min-width: 0; margin: 0 0 24px; }
+@media (min-width: 1024px) {
+  #container :is(#sod_frm > form, #sod_frm, #sod_fin):has(> .sod_left) { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0 32px; align-items: start; }
+  #container :is(#sod_frm > form, #sod_frm, #sod_fin):has(> .sod_left) > :not(.sod_left, .sod_right) { grid-column: 1 / -1; }
+  #container #smb_my { display: grid; grid-template-columns: 265px minmax(0, 1fr); gap: 32px; align-items: start; }
+}
+#container #sod_bsk_act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (max-width: 767px) {
+  #container :is(#mod_option_frm, #cp_frm, #sc_coupon_frm, #od_coupon_frm, .od_coupon) { position: fixed !important; top: 50% !important; left: 16px !important; right: 16px !important; width: auto !important; min-width: 0 !important; margin: 0 !important; max-height: 80vh !important; transform: translateY(-50%); }
+  #container #sod_frm .tbl_frm01 :is(tr, th, td) { display: block; width: auto; }
+  #container #sod_frm .tbl_frm01 td input[type="text"] { width: 100%; }
+}
+
+/* 담은 상품: 좁은 화면에서는 상품마다 사진·이름 한 줄과 이름표 붙은 숫자들로 편다 */
+#container .sod_opt li::before { color: var(--gt-ink-2); }
+#container :is(.sit_qaa_yet, .sit_qaa_done) { color: var(--gt-ink); } /* 원본은 옅은 바탕에 흰 글자 */
+#container :is(#m_sod_bsk_tot, #sod_bsk_tot) .sod_bsk_cnt strong { color: inherit; } /* 어두운 바탕의 총계 */
+@media (max-width: 1023px) {
+  #container :is(#sod_bsk_list, #sod_list) :is(table, tbody) { display: block; }
+  #container :is(#sod_bsk_list, #sod_list) thead { display: block; }
+  #container :is(#sod_bsk_list, #sod_list) thead :is(tr, .chk_box) { display: block; border: 0; }
+  #container :is(#sod_bsk_list, #sod_list) thead th:not(.chk_box) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  #container :is(#sod_bsk_list, #sod_list) thead th.chk_box { width: auto; height: auto; padding: 12px 0; text-align: left; }
+  #container :is(#sod_bsk_list, #sod_list) tbody tr { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; padding: 16px 0; border-bottom: 1px solid var(--gt-line); }
+  #container :is(#sod_bsk_list, #sod_list) tbody td { display: flex; justify-content: space-between; align-items: center; width: auto; height: auto; padding: 5px 0; border: 0; background: none; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+  #container :is(#sod_bsk_list, #sod_list) tbody .td_prd { display: block; grid-column: 1 / -1; min-height: 100px; margin-bottom: 8px; padding: 0 0 0 96px; text-align: left; }
+  #container :is(#sod_bsk_list, #sod_list) tbody .td_prd .sod_img { top: 0; left: 0; }
+  #container :is(#sod_bsk_list, #sod_list) tbody .td_prd .sod_name { min-height: 0; }
+  #container :is(#sod_bsk_list, #sod_list) tbody .td_prd .prd_name { font-size: 16px; line-height: 1.4; word-break: keep-all; }
+  #container :is(#sod_bsk_list, #sod_list) .empty_table { display: block; grid-column: 1 / -1; padding: 56px 0; text-align: center; }
+  #container #sod_bsk_list tbody .td_chk { position: absolute; top: 16px; left: 0; padding: 0; }
+  #container #sod_bsk_list tbody .td_prd { padding-left: 132px; }
+  #container #sod_bsk_list tbody .td_prd .sod_img { left: 36px; }
+  #container #sod_bsk_list thead .chk_box label::after { content: "전체 선택"; color: var(--gt-ink-2); font-size: 14px; font-weight: 400; }
+  #container #sod_bsk_list thead .chk_box label { padding-left: 24px; }
+  #container #sod_bsk_list thead .chk_box label b { position: absolute; }
+  /* 이름표는 표 머리의 순서와 같다(장바구니 / 주문서) */
+  #sod_bsk_list td:nth-child(3)::before, #sod_list td:nth-child(2)::before { content: "수량"; }
+  #sod_bsk_list td:nth-child(4)::before, #sod_list td:nth-child(3)::before { content: "판매가"; }
+  #sod_list td:nth-child(4)::before { content: "옵션가"; }
+  #sod_bsk_list td:nth-child(5)::before, #sod_list td:nth-child(6)::before { content: "포인트"; }
+  #sod_bsk_list td:nth-child(6)::before, #sod_list td:nth-child(7)::before { content: "배송비"; }
+  #sod_bsk_list td:nth-child(7)::before, #sod_list td:nth-child(5)::before { content: "소계"; }
+  #container :is(#sod_bsk_list, #sod_list) tbody td::before { color: var(--gt-ink-2); font-size: 13px; font-weight: 400; }
+  #container :is(#sod_bsk_list, #sod_list) tbody td.td_prd::before, #container #sod_bsk_list tbody td.td_chk::before { content: none; }
+}
+@media (max-width: 767px) {
+  #container #sod_bsk #sod_bsk_tot li { float: none; display: flex; gap: 4px; width: auto; padding: 14px 16px; border: 0; font-size: 15px; }
+  #container #sod_bsk #sod_bsk_tot li span { float: none; margin-right: auto; }
+  #container #sod_bsk_act > * { flex: 1; min-width: 0; }
+  #container .sod_frm_mobile .sod_list .li_op_wr { min-height: 92px; }
+}
+
+/* 표: 게시판 목록은 한 줄을 제목과 정보 두 줄로 접고, 나머지 표는 표만 옆으로 민다 */
+#container .tbl_wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 767px) {
+  #container :is(#sod_inquiry, #sod_v, #scp_list, #smb_my_od) .tbl_wrap table:not(:has(.empty_table)), #container .tbl_wrap:not(#bo_list .tbl_wrap, #sod_bsk_list .tbl_wrap, #sod_list .tbl_wrap, #sod_bsk .tbl_wrap, .od_prd_list) table:has(th + th + th + th):not(:has(.empty_table)) { min-width: 640px; }
+  #container #bo_list .tbl_wrap :is(table, tbody) { display: block; }
+  #container #bo_list .tbl_wrap thead { display: none; }
+  #container #bo_list .tbl_wrap tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 14px 0; border-bottom: 1px solid var(--gt-line); background: none; }
+  #container #bo_list .tbl_wrap td { display: block; width: auto; height: auto; min-width: 0; padding: 0; border: 0; background: none; color: var(--gt-ink-2); font-size: 13px; line-height: 1.6; text-align: left; }
+  #container #bo_list .tbl_wrap .td_subject { order: -1; flex: 1 0 100%; margin-bottom: 4px; color: var(--gt-ink); font-size: 16px; }
+  #container #bo_list .tbl_wrap tr:has(.td_chk) .td_subject { flex-basis: calc(100% - 40px); }
+  #container #bo_list .tbl_wrap .td_chk { order: -2; }
+  #container #bo_list .tbl_wrap .td_subject .bo_tit { display: inline; }
+  #container #bo_list .tbl_wrap .td_num2:not(:has(strong, .bo_current)) { display: none; }
+  #container #bo_list .tbl_wrap .td_num2 ~ .td_num ~ .td_num { display: none; }
+  #container #bo_list .tbl_wrap .td_num::before { content: "조회 "; }
+  #container #bo_list .tbl_wrap .empty_table { flex: 1; padding: 48px 0; text-align: center; }
+}
+#container #bo_list .bo_notice td { background: var(--gt-surface-2) !important; border-color: var(--gt-line); }
+#container #bo_list .bo_notice .notice_icon { color: var(--gt-sale); }
+@media (max-width: 767px) { #container #bo_list .bo_notice td { background: none !important; } }
+
+/* 게시판 글: 본문 그림과 영상이 넘치지 않게 */
+#container #bo_v { width: auto; }
+#container #bo_v_con { font-size: 16px; line-height: 1.75; }
+#container #bo_v_con :is(img, video, iframe, table) { max-width: 100%; }
+#container #bo_v_con img { height: auto; }
+#container #bo_v_title { font-size: clamp(20px, 1.1rem + 0.9vw, 28px); line-height: 1.4; letter-spacing: -0.02em; }
+
+/* 후기·문의 모음, 검색 */
+@media (max-width: 1199px) {
+  #container :is(.sqa_section, .sps_section) { width: auto; min-width: 0; }
+  #container #ssch_q { width: 100%; }
+}
+/* 좁은 화면의 회원 창(로그인, 비밀번호 확인): 화면보다 넓은 고정 폭을 푼다 */
+:is(#mb_login, .mbskin, #mb_login_od_wr, #mb_login_notmb, #mb_confirm, #validation_check) { max-width: calc(100vw - 32px); }
+/* 내용관리 문서의 제목 */
+#container #ctt { padding: 0; border: 0; }
+#container #ctt > header h1 { position: static; margin: 0 0 clamp(24px, 3vw, 40px); font-size: clamp(24px, 1.2rem + 1.2vw, 34px); font-weight: 700; line-height: 1.3; text-align: left; }
+#container #ctt_con { font-size: 16px; line-height: 1.75; }

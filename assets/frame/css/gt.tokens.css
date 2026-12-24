@@ -1,0 +1,32 @@
+/* 테마의 색·글꼴·간격. 시안을 옮길 때 이 파일부터 바꾼다. */
+:root {
+  --gt-font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+
+  --gt-surface: #ffffff;
+  --gt-surface-2: #f6f6f4;
+  --gt-line: #e4e4e0;
+  --gt-ink: #1b1c1e;
+  --gt-ink-2: #5d6066;
+  --gt-accent: #1b1c1e;
+  --gt-accent-strong: color-mix(in srgb, var(--gt-accent) 86%, #000);
+  --gt-accent-soft: color-mix(in srgb, var(--gt-accent) 9%, var(--gt-surface));
+  --gt-on-accent: #ffffff;
+  --gt-sale: #c8371b;
+
+  --gt-footer: #1b1c1e;
+  --gt-footer-ink: #ffffff;
+  --gt-footer-ink-2: #a9acb2;
+
+  --gt-wide: 1320px;
+  --gt-gutter: clamp(16px, 4vw, 40px);
+  --gt-header-h: 64px;
+  --gt-section: clamp(56px, 8vw, 112px);
+  --gt-radius: 6px;
+
+  --gt-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --gt-fast: 160ms;
+}
+
+@media (min-width: 1024px) {
+  :root { --gt-header-h: 76px; }
+}

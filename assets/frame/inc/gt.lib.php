@@ -1,0 +1,187 @@
+<?php
+if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
+
+include_once(G5_THEME_PATH.'/gt.config.php');
+
+// 코어의 G5_SHOP_SKIN_PATH 는 관리자의 스킨 설정을 따라 테마 밖을 가리킬 수 있다. 홈의 스킨은 늘 테마 안에서 읽는다
+if (!defined('GT_SHOP_SKIN_PATH')) define('GT_SHOP_SKIN_PATH', G5_THEME_PATH.'/skin/shop/basic');
+
+/** 글자를 HTML 속성과 본문에 안전하게 넣는다. */
+function gt_e($text)
+{
+    return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false);
+}
+
+function gt_uses_shop()
+{
+    return defined('G5_USE_SHOP') && G5_USE_SHOP;
+}
+
+/** 지금 화면이 쇼핑몰 쪽인가. 커뮤니티를 끈 사이트는 게시판도 쇼핑몰 머리를 쓴다. */
+function gt_is_shop_page()
+{
+    return gt_uses_shop() && (defined('_SHOP_') || (defined('G5_COMMUNITY_USE') && G5_COMMUNITY_USE === false));
+}
+
+function gt_home_url()
+{
+    return gt_is_shop_page() ? G5_SHOP_URL.'/' : G5_URL.'/';
+}
+
+/** 관리자 「메뉴설정」의 메뉴. 항목: name, url, target, children */
+function gt_menu_items()
+{
+    $items = array();
+    foreach ((array) get_menu_db(0, true) as $row) {
+        if (empty($row['me_name'])) continue;
+        $children = array();
+        foreach ((array) (isset($row['sub']) ? $row['sub'] : array()) as $sub) {
+            if (empty($sub['me_name'])) continue;
+            $children[] = array('name' => $sub['me_name'], 'url' => $sub['me_link'], 'target' => $sub['me_target'], 'children' => array());
+        }
+        $items[] = array('name' => $row['me_name'], 'url' => $row['me_link'], 'target' => $row['me_target'], 'children' => $children);
+    }
+    return $items;
+}
+
+/** 쇼핑몰 분류(1·2단계) */
+function gt_category_items()
+{
+    $items = array();
+    if (!gt_uses_shop()) return $items;
+    foreach ((array) get_shop_category_array(true) as $first) {
+        if (empty($first['text'])) continue;
+        $children = array();
+        foreach ($first as $key => $second) {
+            if ($key === 'text' || empty($second['text'])) continue;
+            $children[] = array('name' => $second['text']['ca_name'], 'url' => $second['text']['url'], 'target' => 'self', 'children' => array());
+        }
+        $items[] = array('name' => $first['text']['ca_name'], 'url' => $first['text']['url'], 'target' => 'self', 'children' => $children);
+    }
+    return $items;
+}
+
+/** 쇼핑몰 설정에서 켠 상품 유형 */
+function gt_shop_types()
+{
+    global $default;
+
+    $types = array();
+    foreach (array(1 => '히트상품', 2 => '추천상품', 3 => '최신상품', 4 => '인기상품', 5 => '할인상품') as $type => $name) {
+        if (!empty($default['de_type'.$type.'_list_use'])) {
+            $types[$type] = array('name' => $name, 'url' => shop_type_url($type), 'target' => 'self', 'children' => array());
+        }
+    }
+    return $types;
+}
+
+/** 노출 중인 배너를 테마의 스킨으로 낸다. 코어의 display_banner() 와 고르는 조건과 순서가 같다. */
+function gt_display_banner($position, $skin)
+{
+    global $g5;
+
+    $result = sql_query(" select * from {$g5['g5_shop_banner_table']}
+                where '".G5_TIME_YMDHIS."' between bn_begin_time and bn_end_time
+                  and bn_device in ('both', 'pc') and bn_position = '".sql_real_escape_string($position)."'
+                order by bn_order, bn_id desc ");
+    include GT_SHOP_SKIN_PATH.'/'.$skin;
+}
+
+/** 머리 오른쪽과 서랍에 함께 쓰는 회원 링크 */
+function gt_account_links()
+{
+    global $is_member, $is_admin, $urlencode;
+
+    if (!$is_member) {
+        return array(
+            array('name' => '로그인', 'url' => G5_BBS_URL.'/login.php?url='.$urlencode),
+            array('name' => '회원가입', 'url' => G5_BBS_URL.'/register.php'),
+        );
+    }
+    $links = array();
+    if ($is_admin) $links[] = array('name' => '관리자', 'url' => correct_goto_url(G5_ADMIN_URL));
+    if (gt_uses_shop()) $links[] = array('name' => '마이페이지', 'url' => G5_SHOP_URL.'/mypage.php');
+    $links[] = array('name' => '정보수정', 'url' => G5_BBS_URL.'/member_confirm.php?url='.G5_BBS_URL.'/register_form.php');
+    $links[] = array('name' => '로그아웃', 'url' => G5_BBS_URL.'/logout.php');
+    return $links;
+}
+
+/** 고객 지원 링크 */
+function gt_support_links()
+{
+    $links = array();
+    if (gt_uses_shop()) $links[] = array('name' => '주문조회', 'url' => G5_SHOP_URL.'/orderinquiry.php');
+    $links[] = array('name' => '자주 묻는 질문', 'url' => G5_BBS_URL.'/faq.php');
+    $links[] = array('name' => '1:1 문의', 'url' => G5_BBS_URL.'/qalist.php');
+    if (gt_uses_shop()) {
+        $links[] = array('name' => '사용후기', 'url' => G5_SHOP_URL.'/itemuselist.php');
+        $links[] = array('name' => '상품문의', 'url' => G5_SHOP_URL.'/itemqalist.php');
+        $links[] = array('name' => '쿠폰존', 'url' => G5_SHOP_URL.'/couponzone.php');
+        $links[] = array('name' => '개인결제', 'url' => G5_SHOP_URL.'/personalpay.php');
+    } else {
+        $links[] = array('name' => '새 글', 'url' => G5_BBS_URL.'/new.php');
+    }
+    return $links;
+}
+
+/** 꼬리의 회사 정보. 빈 칸은 뺀다. */
+function gt_company()
+{
+    global $default, $gt_config;
+
+    $company = $gt_config['company'];
+    if (gt_uses_shop() && !empty($default['de_admin_company_name'])) {
+        $company = array(
+            '상호' => $default['de_admin_company_name'],
+            '대표' => $default['de_admin_company_owner'],
+            '주소' => trim($default['de_admin_company_zip'].' '.$default['de_admin_company_addr']),
+            '사업자등록번호' => $default['de_admin_company_saupja_no'],
+            '통신판매업신고번호' => $default['de_admin_tongsin_no'],
+            '부가통신사업신고번호' => $default['de_admin_buga_no'],
+            '전화' => $default['de_admin_company_tel'],
+            '팩스' => $default['de_admin_company_fax'],
+            '개인정보보호책임자' => $default['de_admin_info_name'],
+            '이메일' => $default['de_admin_info_email'],
+        );
+    }
+    return array_filter(array_map('trim', $company), 'strlen');
+}
+
+function gt_link($item, $class = '')
+{
+    $blank = isset($item['target']) && $item['target'] === 'blank';
+    return '<a href="'.gt_e($item['url']).'"'.($class ? ' class="'.$class.'"' : '').($blank ? ' target="_blank" rel="noopener"' : '').'>'.gt_e($item['name']).'</a>';
+}
+
+function gt_logo()
+{
+    global $config, $gt_config;
+
+    $name = $gt_config['logo_text'] !== '' ? $gt_config['logo_text'] : $config['cf_title'];
+    if ($gt_config['logo_type'] !== 'image' || $gt_config['logo_light'] === '') {
+        return '<span class="gt-logo__text">'.gt_e($name).'</span>';
+    }
+    $dark = $gt_config['logo_dark'] !== '' ? $gt_config['logo_dark'] : $gt_config['logo_light'];
+    // 두 그림은 머리의 상태에 따라 하나씩 숨으므로, 이름은 늘 남는 글자로 둔다
+    return '<span class="gt-sr">'.gt_e($name).'</span>'
+        .'<img class="gt-logo__img gt-logo__img--light" src="'.gt_e($gt_config['logo_light']).'" alt="">'
+        .'<img class="gt-logo__img gt-logo__img--dark" src="'.gt_e($dark).'" alt="">';
+}
+
+/** 선 아이콘. 글꼴 아이콘과 달리 굵기와 크기가 머리의 글자와 맞는다. */
+function gt_icon($name)
+{
+    static $paths = array(
+        'menu'   => '<path d="M3 6h18M3 12h18M3 18h18"/>',
+        'close'  => '<path d="M5 5l14 14M19 5L5 19"/>',
+        'search' => '<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>',
+        'user'   => '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/>',
+        'cart'   => '<path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6.5a3 3 0 016 0V8"/>',
+        'up'     => '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
+        'prev'   => '<path d="M15 5l-7 7 7 7"/>',
+        'next'   => '<path d="M9 5l7 7-7 7"/>',
+        'pause'  => '<path d="M9 6v12M15 6v12"/>',
+        'play'   => '<path d="M8 5.5v13l10.5-6.5z"/>',
+    );
+    return '<svg class="gt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.$paths[$name].'</svg>';
+}
