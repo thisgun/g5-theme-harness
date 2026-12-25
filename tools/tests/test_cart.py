@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import check_site
 import pytest
-from check_site import ERROR, WARN, visit_cart
+from check_site import ERROR, WARN, first_with, item_to_buy, look_around, visit_cart
 
 ITEM = "/shop/item.php?it_id=1"
 CLEAR = """<button onclick="if (confirm('비울까요')) location = '/clear'; return false; 'alldelete'">비우기</button>"""
@@ -13,12 +13,15 @@ CLEAR = """<button onclick="if (confirm('비울까요')) location = '/clear'; re
 class Shop:
     def __init__(self):
         self.cart, self.button, self.can_clear = [], """<button class="sit_btn_cart" onclick="location='/add'">담기</button>""", True
+        self.items = {}
 
     def page(self, path):
         if path == "/add":
             self.cart.append(1)
         if path == "/clear" and self.can_clear:
             self.cart.clear()
+        if path in self.items:
+            return self.items[path]
         if path == ITEM:
             return f'<div id="sit_ov_btn">{self.button}</div>'
         if path == "/shop/orderform.php":
@@ -93,3 +96,40 @@ def test_an_item_that_needs_an_option_does_not_stop_the_check(page, shop, monkey
     found = visit_cart(page, shop.base, ITEM, "mine", None)
 
     assert [(f.level, f.code) for f in found] == [(WARN, "cart")] and "선택옵션을 고르세요" in found[0].detail
+
+
+def test_picks_an_item_that_can_be_bought_without_choosing(page, shop):
+    paths = [f"/shop/item.php?it_id={name}" for name in ("option", "soldout", "plain", "later")]
+    buy = '<div id="sit_ov_btn"><button class="sit_btn_cart">담기</button></div>'
+    shop.items = dict(zip(paths, ['<select class="it_option"><option>선택</option></select>' + buy, "<p>품절</p>", buy, buy]))
+
+    assert item_to_buy(page, shop.base, paths) == paths[2]
+    assert item_to_buy(page, shop.base, paths[:2]) == paths[0]  # 모두 안 되면 첫 상품으로 까닭을 알린다
+    assert item_to_buy(page, shop.base, []) is None
+
+
+def test_finds_the_first_page_that_shows_what_is_wanted(page, shop):
+    secret, post, gallery = (f"/bbs/board.php?bo_table=a&wr_id={n}" for n in range(3))
+    shop.items = {secret: '<div id="pw_confirm">비밀글</div>', post: '<article id="bo_v">글</article>', gallery: '<div id="bo_gall"></div>'}
+
+    assert first_with(page, shop.base, [secret, post, gallery], "#bo_v") == post
+    assert first_with(page, shop.base, [secret, post, gallery], "#bo_gall") == gallery
+    assert first_with(page, shop.base, [secret], "#bo_v") is None
+
+
+def test_a_page_that_does_not_open_is_passed_over(page, shop):
+    post = "/bbs/board.php?bo_table=a&wr_id=1"
+    shop.items = {post: '<article id="bo_v">글</article>'}
+
+    assert first_with(page, shop.base, ["http://127.0.0.1:1/", post], "#bo_v") == post
+
+
+def test_follows_a_post_that_only_its_board_links_to(page, shop, monkeypatch):
+    board, secret, post = "/bbs/board.php?bo_table=a", "/bbs/board.php?bo_table=a&wr_id=1", "/bbs/board.php?bo_table=a&wr_id=2"
+    shop.items = {post: '<article id="bo_v">글</article>'}
+    links = {"/": [board], board: [secret, post]}
+    monkeypatch.setattr(check_site, "visit", lambda page, base, path, *rest: ([], [base.rstrip("/") + link for link in links.get(path, [])]))
+
+    seen = look_around(page, shop.base, "mine", [], None, False)[1]
+
+    assert board in seen and post in seen and secret not in seen

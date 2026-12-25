@@ -4,27 +4,27 @@
  */
 
 /* 단추: 채운 것 하나, 테두리만 있는 것 하나 */
-:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.btn_submit, .sit_btn_buy, a.btn02, button.btn02, .btn_frmline, .btn_address):not(.btn_bo_user *) { border: 1px solid var(--gt-ink); border-radius: var(--gt-radius-pill); background: var(--gt-ink); color: var(--gt-surface); }
-:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.btn_submit, .sit_btn_buy, a.btn02, button.btn02, .btn_frmline, .btn_address):hover { border-color: var(--gt-brand); background: var(--gt-brand); }
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.btn_submit, .sit_btn_buy, a.btn02, button.btn02, .btn_frmline, .btn_address):not(.btn_bo_user *) { border: 1px solid var(--gt-fill); border-radius: var(--gt-radius-pill); background: var(--gt-fill); color: var(--gt-on-fill); }
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.btn_submit, .sit_btn_buy, a.btn02, button.btn02, .btn_frmline, .btn_address):hover { border-color: var(--gt-fill-hover); background: var(--gt-fill-hover); }
 :is(#container, .new_win) :is(.sit_btn_cart, .sit_btn_wish, a.btn01, button.btn01, .btn_cancel, .register .btn_close, a.btn_b03, .btn_b03) { border: 1px solid var(--gt-ink); border-radius: var(--gt-radius-pill); background: none; color: var(--gt-ink); }
 :is(#container, .new_win) :is(.sit_btn_cart, .sit_btn_wish, a.btn01, button.btn01, .btn_cancel, .register .btn_close, a.btn_b03, .btn_b03):hover { background: var(--gt-surface-2); color: var(--gt-ink); }
 #container #sit_ov_btn .sit_btn_wish { display: grid; place-items: center; padding: 0; }
 #container #sod_bsk_list .mod_options, #container .btn_cart_del button, #container .btn_cart_del { border-color: var(--gt-line); border-radius: var(--gt-radius-s); color: var(--gt-ink-2); }
 #container .btn_cart_del button { min-height: 36px; padding: 0 14px; }
-#container :is(#sps_sch a, #sqa_sch a) { padding: 0 16px; border-radius: var(--gt-radius-pill); background: var(--gt-ink); }
-#container #sps .prd_detail { background: var(--gt-ink); }
+#container :is(#sps_sch a, #sqa_sch a) { padding: 0 16px; border-radius: var(--gt-radius-pill); background: var(--gt-fill); color: var(--gt-on-fill); }
+#container #sps .prd_detail { background: var(--gt-fill); color: var(--gt-on-fill); }
 
 /* 입력 칸 */
-:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.frm_input, select, textarea, .sch_input) { border-color: var(--gt-line-strong); border-radius: var(--gt-radius-s); box-shadow: none; }
+:is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.frm_input, select, textarea, .sch_input) { border-color: var(--gt-line-strong); border-radius: var(--gt-radius-s); background-color: var(--gt-raised); box-shadow: none; }
 :is(#container, .mbskin, #mb_login_od_wr, #mb_login_notmb, .new_win) :is(.frm_input, select, textarea, .sch_input):focus { border-color: var(--gt-ink) !important; box-shadow: none !important; }
 #container #faq_sch { border-radius: var(--gt-radius); background: var(--gt-surface-2); }
 
 /* 분류, 쪽 번호, 딱지 */
-#container #bo_cate a { border-color: var(--gt-line); color: var(--gt-ink); box-shadow: none; }
-#container #bo_cate :is(a:hover, a:focus, #bo_cate_on) { border-color: var(--gt-ink); background: var(--gt-ink); color: var(--gt-surface); box-shadow: none; }
+#container #bo_cate a { background: none; border-color: var(--gt-line); color: var(--gt-ink); box-shadow: none; }
+#container #bo_cate :is(a:hover, a:focus, #bo_cate_on) { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); box-shadow: none; }
 #container :is(.pg_page, .pg_current, .qa_page) { border-color: transparent; border-radius: var(--gt-radius-pill); background-color: transparent; color: var(--gt-ink-2); }
 #container .pg_page:hover { background-color: var(--gt-surface-2); }
-#container .pg_current { background: var(--gt-ink); color: var(--gt-surface); }
+#container .pg_current { background: var(--gt-fill); color: var(--gt-on-fill); }
 #container :is(.cnt_cmt, #bo_gall .bo_tit .cnt_cmt) { background: none; color: var(--gt-sale); }
 #container #bo_list_total, #container #bo_list_total span { color: var(--gt-ink-2); }
 #container .shop_icon { padding: 2px 7px; border: 1px solid var(--gt-line-strong); border-radius: 4px; background: none; color: var(--gt-ink-2); }
@@ -32,8 +32,8 @@
 #container .sit_qaa_yet { background: var(--gt-surface-2); }
 
 /* 상품 상세 */
-#container :is(.sit_qty_minus, .sit_qty_plus) { border-color: var(--gt-line-strong); color: var(--gt-ink); }
-#container #btn_wish .btn_wish_num { color: var(--gt-ink-2); }
+#container :is(.sit_qty_minus, .sit_qty_plus) { border-color: var(--gt-line-strong); background: none; color: var(--gt-ink); }
+#container #btn_wish .btn_wish_num { background: none; color: var(--gt-ink-2); }
 #container .sit_sel_option { height: auto; max-height: 300px; }
 #container #sit_opt_added li, #container .sit_sel_option li { border-color: var(--gt-line); }
 #container #sit_ov #sit_opt_added { overflow: hidden; border-color: var(--gt-line); border-radius: var(--gt-radius); background: var(--gt-surface-2); }
@@ -46,7 +46,7 @@
 #container .tbl_head03 thead th { border-color: var(--gt-ink); border-bottom-color: var(--gt-line); font-size: 14px; }
 #container #sod_bsk #sod_bsk_tot { overflow: hidden; border: 0; border-radius: var(--gt-radius); background: var(--gt-surface-2); }
 #container #sod_bsk #sod_bsk_tot li { border-color: transparent; background: none; color: var(--gt-ink); }
-#container #sod_bsk #sod_bsk_tot .sod_bsk_cnt, #container .sod_frm_mobile #m_sod_bsk_tot .sod_bsk_cnt { background: var(--gt-ink); color: var(--gt-surface); }
+#container #sod_bsk #sod_bsk_tot .sod_bsk_cnt, #container .sod_frm_mobile #m_sod_bsk_tot .sod_bsk_cnt { background: var(--gt-fill); color: var(--gt-on-fill); }
 #container #sod_bsk_list :is(td, .btn_cart_del) { border-color: var(--gt-line); }
 #container #sod_bsk_list .btn_cart_del { border-width: 0 0 1px; border-radius: 0; }
 
@@ -55,8 +55,8 @@
 #container :is(#sch_res_ov, #ssch h2) strong { color: var(--gt-sale); }
 #container :is(#sch_res_detail, #new_sch) { border-radius: var(--gt-radius); background: var(--gt-surface-2); }
 #container #sch_res_board :is(a, .cnt_cmt) { border-color: var(--gt-line); color: var(--gt-ink); box-shadow: none; }
-#container #sch_res_board :is(a:hover, a:focus, .sch_on) { border-color: var(--gt-ink); background: var(--gt-ink); }
-#container #sch_res_board :is(a:hover, a:focus, .sch_on), #container #sch_res_board :is(a:hover, a:focus, .sch_on) :is(strong, .cnt_cmt) { color: var(--gt-surface); }
+#container #sch_res_board :is(a:hover, a:focus, .sch_on) { border-color: var(--gt-fill); background: var(--gt-fill); }
+#container #sch_res_board :is(a:hover, a:focus, .sch_on), #container #sch_res_board :is(a:hover, a:focus, .sch_on) :is(strong, .cnt_cmt) { color: var(--gt-on-fill); }
 #container .sch_word { background: var(--gt-highlight); color: var(--gt-ink); }
 
 /* 회원 */
@@ -77,3 +77,43 @@
 #container #m_sod_bsk_tot { overflow: hidden; border-radius: var(--gt-radius); background: var(--gt-surface-2); }
 #container #m_sod_bsk_tot :is(dt, dd, strong):not(.sod_bsk_cnt, .sod_bsk_cnt *) { color: var(--gt-ink); }
 #mb_login_notmb .chk_box input[type="checkbox"] + label span { border-color: var(--gt-line-strong); }
+
+/*
+ * 원본의 흰 바탕과 옅은 회색. 바탕에 색이 도는 테마에서 흰 네모로 떠 보이므로, 바탕은 걷고 따로 떨어져야 하는 상자만 --gt-raised 로 둔다.
+ */
+#container :is(#bo_v, #ctt, #sit_info, #sit_rel, #sit_ov_from, #sit_tab .tab_tit, #sit_tab .tab_tit button, #sit_tab .tab_con, #ssch_frm, #ssch_cate, .sct_lst_view, .btn_bo_user, .btn_bo_user li, .cmt_btn, .tit_btn, .mod_options, .btn_cart_del button, #sod_frm_orderer, #sod_frm_taker, #display_pay_button, .sod_ta_wr, .od_pay_buttons_el, .odf_tbl table, .btn_cke_sc, .gall_li, .gall_con, #fregister_private > div, .review_summ, .sit_qa_qaq, .sit_qa_qaa, .sit_qa_li_title) { background-color: transparent; }
+#container :is(.tbl_head01, .tbl_head03, .tbl_frm01) :is(table, th, td), #container #sit_inf_open :is(table, td), #container #bo_list tbody tr:not(.bo_notice) td { background: none; }
+#container #sit_inf_open th { background: var(--gt-surface-2); }
+#container #bo_list tbody tr:not(.bo_notice):hover td { background: var(--gt-surface-2); }
+:is(#mb_login, #mb_login_notmb, #mb_login_od_wr, #container) #sns_login { border-color: var(--gt-line); background: none; }
+#container :is(#sit_buy .sit_sel_option, #sit_buy .tab_con) { background: none; }
+:is(#mb_login .mbskin_box, #mb_login_od_wr, #mb_login_notmb), #container :is(#popup_item_image, .bo_vc_w .frm_input, #sch_res_detail .switch_field label, #sit_buy, #sns_register, #sod_frm_paysel label, #m_sod_frm_paysel ul, .sod_list .sod_li, .couponzone_list h2, .bo_w_flie .file_wr, .sch_wr, .sit_use_top, .review_detail_in, .sit_qa_pw, .sns_area, #sps > ol > li, #sqa > ol > li, #faq_con > ol > li, #sod_bsk_tot) { background-color: var(--gt-raised); }
+/* 원본이 !important 로 흰색을 못박았다 */
+:is(#pw_confirm, #mb_confirm) fieldset .frm_input { background-color: var(--gt-raised) !important; }
+#container #sod_frm #sod_bsk_tot li { background: none; }
+#container #sod_frm #sod_bsk_tot li:not(.sod_bsk_cnt), #container #sod_frm #sod_bsk_tot li:not(.sod_bsk_cnt) :is(strong, span) { color: var(--gt-ink); }
+#container #sod_frm_pay .pay_tbl :is(th, td) { border-color: var(--gt-line); background: var(--gt-raised); color: var(--gt-ink); }
+#container :is(#captcha_key, .ssch_input, .num_input) { border-color: var(--gt-line-strong); background-color: var(--gt-raised); }
+#container :is(#captcha_mp3, #captcha_reload) { border: 1px solid var(--gt-line-strong); background-color: var(--gt-surface-2); }
+#container :is(.order_choice_place, .dlv_slt, .sqa_con, .sit_qa_p, .sit_qaa_yet, .sit_qaa_done, .item_use_count, .item_qa_count) { background: var(--gt-surface-2); }
+#container :is(.sit_qa_p, .sit_qaa_done) { color: var(--gt-ink); }
+:is(.mbskin .mb_log_cate .join, #mb_login_odinfo p, #find_info .new_win_con) { background: var(--gt-surface-2); }
+#container #sit_star_sns .sns_area::after { border-bottom-color: var(--gt-raised); }
+
+/* 같은 자리의 선과 글자 */
+#container :is(#sit_ov_from, .sit_info, .tr_price, .tab_tit, #ssch_frm, .ssch_scharea, .ssch_option, #ssch_cate, .couponzone_list h2, #bo_v_info, .cmt_btn, #bo_vc article, #popup_item_image, .popup_item_image img, .gall_img, .file_wr, #sps li, #sqa li, .sod_list, .sod_li, #sod_frm_orderer, #sod_frm_taker, #sod_frm_orderer h2, #sod_frm_taker h2, #od_pay_sl h3, #sod_frm_pay, #sod_bsk_tot, #sod_bsk_tot li, #sit_use_wbtn, .sit_use_top, .sit_thum, .sit_qa_con, .sit_use_con, .sit_qa_qaa, #sit_qa_ol, .sit_qa_li, .sns_area, .sct_40 .sct_li, #display_pay_button, .od_pay_buttons_el, #sod_frm_paysel label, #m_sod_frm_paysel ul, #m_sod_frm_paysel li, .li_name, .li_prqty, .tbl_head01 td, .tbl_head03 td, .tbl_frm01 td) { border-color: var(--gt-line); }
+#container :is(.sit_use_li_title, .review_detail, .sqa_con_btn button) { border-color: var(--gt-line-strong); border-radius: var(--gt-radius-s); background: none; color: var(--gt-ink-2); }
+#container :is(.sit_use_li_title, .review_detail, .sqa_con_btn button):hover { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
+#container :is(#siblings_prev, #siblings_next, .sps_dl dd, .sqa_dl dd, .bo_cnt, .gall_date, .gall_view, .if_date, .sct_basic, #sct_location .fa) { color: var(--gt-ink-2); }
+#container .sit_use_dl .sit_use_tit { color: var(--gt-ink) !important; } /* 원본이 !important 로 검정을 박았다 */
+#container .bo_tit :is(.fa-lock, .fa-link, .fa-download) { border: 0; background: var(--gt-surface-2); color: var(--gt-ink-2); }
+#container #bo_gall .gall_option strong { background: var(--gt-raised); color: var(--gt-ink-2); box-shadow: none; }
+#container .sct_40 .list-10-btn .sct_cart { border: 1px solid var(--gt-line-strong); border-radius: var(--gt-radius-pill); background: none; color: var(--gt-ink); }
+#container .sct_40 .list-10-btn .sct_cart:hover { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
+:is(#mb_confirm, #pw_confirm) p strong { color: var(--gt-brand); }
+#container #sch_res_detail .switch_field label { border-color: var(--gt-line-strong); color: var(--gt-ink-2); }
+#container #sch_res_detail .switch_field input:checked + label { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
+/* 목록에서 옵션을 고르는 창 */
+#container .sct_cartop_wr { border: 1px solid var(--gt-line-strong); border-radius: var(--gt-radius); background: var(--gt-raised); color: var(--gt-ink); opacity: 1; }
+#container .sct_cartop_wr :is(.cartopt_cart_btn, .cartopt_close_btn) { min-height: 44px; border: 1px solid var(--gt-fill); border-radius: var(--gt-radius-pill); background: var(--gt-fill); color: var(--gt-on-fill); font-weight: 700; }
+#container .sct_cartop_wr .cartopt_close_btn { background: none; color: var(--gt-ink); }

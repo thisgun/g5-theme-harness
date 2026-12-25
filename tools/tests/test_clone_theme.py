@@ -113,3 +113,16 @@ def test_offers_its_own_skins_but_leaves_phone_skins_alone(install):
     assert "'set_default_skin' => true" in config and "'de_shop_skin' => 'basic'" in config
     # 테마에 mobile 폴더가 없으니 없는 스킨을 가리키게 두지 않는다
     assert all(f"'{key}' => ''" in config for key in ("cf_mobile_member_skin", "qa_mobile_skin", "de_shop_mobile_skin"))
+
+
+def test_writes_one_kind_of_line_ending(install, tmp_path, monkeypatch):
+    frame = tmp_path / "frame"
+    (frame / "css").mkdir(parents=True)
+    (frame / "css/gt.tokens.css").write_bytes(b"a {}\r\nb {}\r\n")
+    (frame / "logo.png").write_bytes(b"\x89PNG\r\n")
+    monkeypatch.setattr("clone_theme.FRAME", frame)
+
+    target = clone(install, "my-theme", "내 테마", "")
+
+    assert (target / "css/gt.tokens.css").read_bytes() == b"a {}\nb {}\n"
+    assert (target / "logo.png").read_bytes() == b"\x89PNG\r\n"  # 그림은 한 글자도 바꾸지 않는다

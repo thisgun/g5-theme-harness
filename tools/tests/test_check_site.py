@@ -1,8 +1,12 @@
+import io
+
+import check_site
 import pytest
-from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, merge_widths, page_path, search_pages, widths_for
+from conftest import FRAME
+from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, search_pages, widths_for
 from check_site import PHP_ERROR
 
-CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "overlap": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
+CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "overlap": [], "covered": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
 
 
 def codes(**changes):
@@ -19,6 +23,8 @@ def test_judges_each_problem():
     assert codes(squeezed=["td 「안녕하세요」"]) == {(ERROR, "squeezed")}
     assert codes(faint=["strong 「62,000」"]) == {(ERROR, "faint")}
     assert codes(overlap=["h2 「쿠폰」 ↔ p 「안내」"]) == {(ERROR, "overlap")}
+    assert codes(covered=["p 「상품 이름」 ← button#cart"]) == {(ERROR, "covered")}
+    assert codes(broken=["th 「전화번호」"]) == {(WARN, "broken")}
     assert codes(spill=["p 「둘째 줄」 → p#box"]) == {(ERROR, "spill")}
     assert codes(edge=["fieldset#a 16px"]) == {(WARN, "edge")}
     assert codes(offTone=["a 글 rgb(103, 148, 211)"]) == {(WARN, "off-tone")}
@@ -204,3 +210,116 @@ def test_a_label_set_on_the_upper_border_is_not_a_spill(browser):
 @pytest.mark.parametrize("place", ['class="sit_use_p"', 'class="con_inner"', 'id="ans_con"', 'class="hd_pops_con"'])
 def test_colors_in_written_content_are_the_writers_choice(browser, place):
     assert measure(browser, TOKENS + f'<div {place}><p style="color: blue">글쓴이가 칠한 글</p></div>')["offTone"] == []
+
+
+PIXEL = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+
+@pytest.mark.parametrize("html, block", [
+    ('<div style="position: relative; height: 80px"><p id="name">알루미늄 모니터 받침대</p><button id="cart" style="position: absolute; top: 10px; left: 60px; width: 140px; height: 30px; border: 0; background: #222; color: #fff"></button></div>', "button#cart"),
+    ('<div style="position: relative; height: 80px"><p id="name" style="width: max-content">정가 78,000원</p><button id="line" style="position: absolute; top: 9px; left: 20px; width: 140px; height: 40px; border: 1px solid #222; background: none"></button></div>', "button#line"),
+    (f'<div style="position: relative; height: 80px"><p id="name" style="width: max-content">각도 조절 노트북 스탠드</p><img id="photo" alt="" src="{PIXEL}" style="position: absolute; top: 0; left: 100px; width: 53px; height: 53px"></div>', "img#photo"),
+])
+def test_measures_text_that_a_button_or_a_picture_hides(browser, html, block):
+    seen = measure(browser, html)["covered"]
+
+    assert len(seen) == 1 and seen[0].startswith("p#name") and seen[0].endswith(f"← {block}")
+
+
+def test_layers_that_do_not_hide_part_of_a_text_are_fine(browser):
+    seen = measure(browser, f"""<div style="position: relative; height: 60px"><p>창이 통째로 덮은 글</p><div style="position: absolute; inset: 0; background: #fff"></div></div>
+        <div style="position: relative; height: 60px"><img alt="" src="{PIXEL}" style="width: 200px; height: 60px"><p style="position: absolute; top: 10px; left: 10px">사진 위의 글</p></div>
+        <div style="position: sticky; top: 0; margin-bottom: -20px; height: 30px; background: #fff"></div><p>따라오는 머리 아래의 글</p>
+        <p style="margin-bottom: -10px">바탕이 있는 다음 문단</p><p style="background: #eee">은 글자를 가리지 않는다</p>""")
+
+    assert seen["covered"] == []
+
+
+def test_measures_a_short_word_cut_in_two(browser):
+    seen = measure(browser, """<table><tr><th id="phone" style="width: 40px; max-width: 40px; padding: 0; font-size: 14px; word-break: break-all">전화번호</th></tr></table>
+        <p id="date" style="width: 50px; font-size: 14px">26-09-09</p><p style="width: 80px; font-size: 14px">띄어 쓴 말은 낱말에서 바뀐다</p>""")
+
+    assert [text.split()[0] for text in seen["broken"]] == ["th#phone", "p#date"]
+
+
+def test_a_card_a_little_wider_than_a_squeezed_cell_counts_when_its_text_is_long(browser):
+    text = "갤러리에서는 이미지와 작업 결과를 보여 주는 동시에 그 장면이 만들어진 맥락을 함께 기록합니다"
+    seen = measure(browser, f'<ul style="padding: 0; list-style: none"><li style="width: 68px"><p id="card" style="font-size: 14px">{text}</p></li><li style="width: 160px"><p style="font-size: 14px">{text}</p></li></ul>')
+
+    assert [found.split()[0] for found in seen["squeezed"]] == ["p#card"]
+
+
+PAPER = "<style>:root {--gt-surface: #f6f3ec; --gt-raised: #fbf9f4; --gt-ink: #262420; --gt-on-band: #ffffff} body {background: var(--gt-surface)}</style>"
+
+
+def test_measures_white_left_on_a_tinted_page(browser):
+    html = '<div id="left" style="height: 40px; background: #fff">남은 흰 바탕</div><div style="height: 40px; background: var(--gt-raised)">밝은 종이색</div><i style="display: block; width: 10px; height: 10px; background: #fff"></i>'
+
+    assert [text.split()[0] for text in measure(browser, PAPER + html)["offTone"]] == ["div#left"]
+    assert measure(browser, PAPER.replace("#f6f3ec", "#ffffff") + html)["offTone"] == []
+    assert measure(browser, PAPER.replace("#fbf9f4", "#ffffff") + html)["offTone"] == []  # 흰 상자를 일부러 쓰는 테마
+
+
+def test_white_left_is_found_with_only_the_page_and_box_colors_changed(browser):
+    tokens = (FRAME / "css/gt.tokens.css").read_text(encoding="utf-8").replace("--gt-surface: #ffffff", "--gt-surface: #f6f3ec").replace("--gt-raised: var(--gt-surface)", "--gt-raised: #fbf9f4")
+    html = f'<style>{tokens}</style><div id="left" style="height: 40px; background: #fff">남은 흰 바탕</div><div style="height: 40px; background: var(--gt-surface-2)">토큰의 옅은 회색</div>'
+
+    assert [text.split()[0] for text in measure(browser, html)["offTone"]] == ["div#left"]
+
+
+@pytest.mark.parametrize("html", ['<button class="review_detail">내용보기</button>', '<button class="sit_use_li_title">후기 제목</button>',
+                                  '<div class="sqa_con_btn"><button>내용보기</button></div>', '<div class="sct_40"><div class="list-10-btn"><button class="sct_cart">담기</button></div></div>'])
+def test_a_button_under_the_pointer_keeps_its_letters_apart_from_its_ground(browser, html):
+    page = browser.new_page()
+    styles = "".join((FRAME / f"css/{name}.css").read_text(encoding="utf-8") for name in ("gt.tokens", "gt.tone"))
+    page.set_content(f'<style>#container .review_detail, #container button {{background: #fff}}{styles}</style><main id="container">{html}</main>')
+    page.hover("button")
+    ground, letters, fill = page.eval_on_selector("button", "e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(document.documentElement).getPropertyValue('--gt-ink')]")
+    page.close()
+
+    assert (ground, letters, fill) == ("rgb(27, 28, 30)", "rgb(255, 255, 255)", "#1b1c1e")
+
+
+def test_opens_the_list_view_and_every_tab(browser):
+    page = browser.new_page()
+    page.set_content("""<main id="container"><ul id="sct_lst"><li><button class="sct_lst_list" onclick="document.title += 'L'">리스트</button></li><li><button class="sct_lst_gallery" onclick="document.title += 'G'">격자</button></li></ul></main>""")
+    measure_states(page, "/shop/list.php?ca_id=10", "mine", None)
+    assert page.title() == "LG"  # 보기를 쿠키로 기억하므로 되돌려 놓는다
+
+    page.set_content("""<main id="container"><div id="sit_tab"><ul class="tab_tit">%s</ul></div><p id="cost" style="position: relative; display: none">글이 있는 줄<button id="over" style="position: absolute; left: 20px; top: 0; width: 60px; height: 30px; background: #222; border: 0"></button></p></main>"""
+                     % "".join(f"""<li><button onclick="document.title += {n}; document.querySelector('#cost').style.display = {n} === 2 ? 'block' : 'none'">탭 {n}</button></li>""" for n in range(1, 4)))
+    found = measure_states(page, "/shop/item.php?it_id=1", "mine", None)
+    assert page.title() == "23"  # 첫 탭은 이미 보이는 화면이다
+    assert [f.page for f in found if f.code == "covered"] == ["/shop/item.php?it_id=1 (탭 2) @1440·768·375"]
+    page.close()
+
+
+def test_a_button_that_cannot_be_pressed_does_not_stop_the_check(browser, monkeypatch):
+    monkeypatch.setattr(check_site, "ADD_TIMEOUT_MS", 300)
+    page = browser.new_page()
+    layer = '<div style="position: fixed; inset: 0"></div>'
+    html = '<main id="container"><button class="sct_lst_list">리스트</button><button class="sct_lst_gallery">격자</button><div id="sit_tab"><div class="tab_tit"><button>하나</button><button>둘</button></div></div></main>'
+    page.set_content(html + layer)
+    found = measure_states(page, "/shop/list.php", "mine", None)
+    assert [(f.level, f.code, f.page) for f in found] == [(WARN, "state", "/shop/list.php (리스트형 보기)"), (WARN, "state", "/shop/list.php (탭 2)")]
+
+    page.set_content("<style>button {display: none}</style>" + html)
+    assert measure_states(page, "/shop/list.php", "mine", None) == []  # 테마가 뺀 단추는 볼 것이 없다
+    page.close()
+
+
+def test_collects_every_address_of_one_kind():
+    base = "http://site.test/"
+    links = [base + "bbs/board.php?bo_table=free", base + "bbs/board.php?bo_table=gallery", base + "bbs/board.php?bo_table=free", "http://other.test/bbs/board.php?bo_table=x"]
+
+    assert matching(links, base, check_site.DISCOVER[2]) == ["/bbs/board.php?bo_table=free", "/bbs/board.php?bo_table=gallery"]
+
+
+def test_the_report_survives_a_korean_windows_pipe(monkeypatch):
+    pipe = io.TextIOWrapper(io.BytesIO(), encoding="cp949")
+    monkeypatch.setattr("sys.stdout", pipe)
+    monkeypatch.setattr(check_site, "check", lambda *args: ([Finding(ERROR, "overflow", "/ @375", "넘칩니다")], 1, []))
+
+    assert main(["http://site.test", "--theme", "mine"]) == 1
+    pipe.flush()
+    assert "— 넘칩니다" in pipe.buffer.getvalue().decode("utf-8")

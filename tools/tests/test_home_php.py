@@ -58,6 +58,8 @@ function sql_query($q) { return new ArrayObject(array('rows' => rows_of($q))); }
 function sql_fetch_array($r) { $rows = $r['rows']; $row = array_shift($rows); $r['rows'] = $rows; return $row; }
 function sql_fetch($q) { $rows = rows_of($q); return $rows ? $rows[0] : null; }
 function add_stylesheet() {} function add_javascript() {}
+function get_content_db($id) { global $site; return isset($site['pages'][$id]) ? $site['pages'][$id] + array('co_id' => $id, 'co_html' => 1) : array(); }
+function conv_content($t, $html, $filter = true) { return $filter ? preg_replace('#<script.*?</script>#s', '', $t) : $t; }
 function get_text($t) { return htmlspecialchars($t, ENT_QUOTES); }
 function get_shop_category_array() { return array('10' => array('text' => array('ca_id' => '10', 'ca_name' => '가구', 'url' => '/shop/list-10')), '20' => array('text' => array('ca_id' => '20', 'ca_name' => '조명', 'url' => '/shop/list-20'))); }
 function shop_type_url($t) { return '/shop/type-'.$t; } function shop_item_url($id) { return '/shop/'.$id; }
@@ -80,7 +82,7 @@ class item_list {
 """
 GIF = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
 BANNER = {"bn_id": 7, "bn_url": "http://", "bn_alt": "새 의자", "bn_time": "2026-01-01 00:00:00", "bn_new_win": 0}
-EMPTY = {"config": {}, "default": {}, "banners": [], "coupons": [], "items": [], "reviews": [], "own_shipping": 0}
+EMPTY = {"config": {}, "default": {}, "banners": [], "coupons": [], "items": [], "reviews": [], "own_shipping": 0, "pages": {}}
 
 
 def item(number, kind, **more):
@@ -261,3 +263,72 @@ def test_the_picture_is_not_asked_larger_than_its_source(render):
     html = render(items=[first, second])
 
     assert "/item/1-1-1" in html and "/item/1-2-1" in html  # 원본이 1px 이다. 코어처럼 있는 첫 그림을 본다
+
+
+def test_the_fourth_part_of_the_banner_text_names_the_button(render):
+    banner = {**BANNER, "bn_alt": "12월 원두 | 월요일에 볶은 원두를 / 그 주에 받아 보세요 | 설명 | 원두 <고르기>", "bn_url": "/shop/1"}
+    html = render(banners=[banner])
+
+    assert "원두 &lt;고르기&gt;</span>" in html and "자세히 보기</span>" not in html
+    assert "<strong>월요일에 볶은 원두를<br><em>그 주에 받아 보세요</em></strong>" in html
+    assert "자세히 보기</span>" in render(banners=[{**banner, "bn_alt": "작은 글 | 큰 글 | 설명"}])
+    assert "<strong>1/2 크기</strong>" in render(banners=[{**banner, "bn_alt": "작은 글 | 1/2 크기"}])  # 띄어 쓴 / 만 줄을 바꾼다
+
+
+PAGE = r"""<?php include './_common.php'; include G5_THEME_PATH.'/inc/gt.lib.php'; include G5_THEME_PATH.'/inc/gt.home.php';
+$gt_page_id = 'story'; include G5_THEME_PATH.'/inc/home/page.php';"""
+
+
+def test_a_written_page_becomes_a_home_section(render):
+    (render.folder / "shop/page.php").write_text(PAGE, encoding="utf-8")
+    body = "<h2 class='x'>한 번에 5kg씩,<br class='y'>한 가지만 &amp; 천천히</h2><p>본문</p><script>alert(1)</script><h2>둘째 제목</h2>"
+    story = {"co_subject": "가게 <이야기>", "co_content": body}
+
+    html = render("page.php", pages={"story": story})
+    assert re.search(r'<h2 id="gt-page-story">한 번에 5kg씩,<br>한 가지만 &amp; 천천히</h2>', html)
+    assert html.count("5kg") == 1 and "<p>본문</p>" in html and "<h2>둘째 제목</h2>" in html and "script" not in html
+    assert "가게 &lt;이야기&gt;</p>" in html and "<img" not in html and "has-image" not in html
+
+    (render.folder / "data/content").mkdir()
+    (render.folder / "data/content/story_h").write_bytes(GIF)
+    assert "has-image" in render("page.php", pages={"story": story}) and 'width="1"' in render("page.php", pages={"story": story})
+
+    plain = render("page.php", pages={"story": {**story, "co_content": "<p>제목이 없는 글</p>"}})
+    assert '<h2 id="gt-page-story">가게 &lt;이야기&gt;</h2>' in plain and "gt-kicker" not in plain
+    assert render("page.php").strip() == "" == render("page.php", pages={"story": {**story, "co_content": "<p> </p>"}}).strip()
+
+
+def test_a_written_page_fills_in_the_shop_words_like_the_core(render):
+    (render.folder / "shop/page.php").write_text(PAGE, encoding="utf-8")
+    page = {"co_subject": "매장", "co_content": "<h2>{{회사명}} 오시는 길</h2><p>{{사업장주소}} / {{대표전화번호}} / {{운영자E-mail}} / {{쇼핑몰명}} / {{없는말}}</p>"}
+
+    html = render("page.php", pages={"story": page}, default={"de_admin_company_name": "나무 & 돌", "de_admin_company_addr": "어느 길 $1", "de_admin_company_tel": "02-000-0000", "de_admin_email": "a@site.test"})
+
+    assert "나무 &amp; 돌 오시는 길</h2>" in html
+    assert "<p>어느 길 $1 / 02-000-0000 / a@site.test / 가게 &amp; 집 / {{없는말}}</p>" in html
+    assert "<p></p>" in render("page.php", pages={"story": {**page, "co_content": "<h2>길</h2><p>{{팩스번호}}</p>"}})
+
+
+def test_the_home_order_takes_written_pages(render):
+    path = render.folder / "shop/index.php"
+    source = path.read_text(encoding="utf-8")
+    assert "'reviews')" in source
+    path.write_text(source.replace("'reviews')", "'@story', 'reviews')"), encoding="utf-8")
+
+    html = render(pages={"story": {"co_subject": "이야기", "co_content": "<p>본문</p>"}}, items=[item(1, 4)])
+    assert html.index("gt-best") < html.index("gt-page-story")
+
+
+TITLE = r"""<?php include './_common.php'; include G5_THEME_PATH.'/inc/gt.lib.php'; $g5 += json_decode($config['g5'], true); echo gt_page_title();"""
+
+
+@pytest.mark.parametrize("g5, expected", [
+    ({"title": "노트북 스탠드 후기 > 자유게시판", "board_title": "자유게시판"}, "자유게시판"),
+    ({"title": "데스크 상품리스트"}, "데스크"),
+    ({"title": "주방 &amp; <b>식탁</b> 상품리스트"}, "주방 &amp; 식탁"),
+    ({"title": "주문서 작성"}, "주문서 작성"),
+])
+def test_the_page_title_is_the_name_of_the_place(render, g5, expected):
+    (render.folder / "shop/title.php").write_text(TITLE, encoding="utf-8")
+
+    assert render("title.php", config={"g5": json.dumps(g5)}) == expected

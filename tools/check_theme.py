@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from clone_theme import ORIGIN_FILE, digest, read_text, source_files
+from console import use_utf8
 
 ERROR, WARN = "오류", "주의"
 
@@ -149,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("theme")
     parser.add_argument("--php", help="PHP 문법까지 볼 때 쓸 실행 파일")
     args = parser.parse_args(argv)
+    use_utf8()
     findings = check(args.install.resolve(), args.theme, args.php)
     for f in sorted(findings, key=lambda f: f.level != ERROR):
         print(f"[{f.level}] {f.code}: {f.path} — {f.detail}")

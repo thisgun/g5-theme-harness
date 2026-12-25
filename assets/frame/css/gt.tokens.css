@@ -5,6 +5,7 @@
   --gt-surface: #ffffff;
   --gt-surface-2: #f6f6f4;
   --gt-surface-3: #ecece8;
+  --gt-raised: var(--gt-surface); /* 바탕에서 떨어져 보일 상자: 입력 칸, 구매 상자, 옵션 창. 바탕에 색이 돌면 그보다 밝은 색을 준다 */
   --gt-line: #e4e4e0;
   --gt-line-strong: #8b8e94; /* 입력 칸의 테두리. 흰 바탕과 3:1 을 넘어야 칸이 보인다 */
   --gt-highlight: #fbe9a8; /* 검색에서 찾은 낱말의 바탕 */
@@ -14,6 +15,9 @@
   --gt-accent-strong: color-mix(in srgb, var(--gt-accent) 86%, #000);
   --gt-accent-soft: color-mix(in srgb, var(--gt-accent) 9%, var(--gt-surface));
   --gt-brand: #55585f; /* 올린 단추, 작은 제목, 초점 테두리. 흰 글자와 4.5:1 을 넘게 고른다 */
+  --gt-fill: var(--gt-ink); /* 채운 단추와 켜진 표시. 시안의 단추가 글자색과 다르면 여기서 바꾼다 */
+  --gt-fill-hover: var(--gt-brand);
+  --gt-on-fill: var(--gt-surface);
   --gt-sale: #c8371b;
   --gt-star: #c98a1e;
 

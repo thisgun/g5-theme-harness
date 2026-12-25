@@ -2,7 +2,8 @@
 
     python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart] [--shots <폴더>] [--page <주소> ...]
 
-홈, 게시판 목록·글, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다. 첫 화면은 1024·1280 도 본다.
+홈, 게시판 목록·글, 갤러리 게시판, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
+첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을 하나씩 열어 본다.
 오류가 하나라도 있으면 1 로 끝난다.
 """
 from __future__ import annotations
@@ -13,6 +14,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
+
+from console import use_utf8
 
 WIDTHS = (1440, 768, 375)
 MIDDLE_WIDTHS = (1280, 1024)  # 머리의 메뉴와 첫 화면의 격자가 바뀌는 폭. 첫 화면에서만 더 본다
@@ -34,6 +37,8 @@ DISCOVER = [r"/shop/item\.php\?it_id=|/shop/(?!list-|type-)[^/?.]+$", r"/shop/li
 # 결과가 있는 검색 화면을 보려고, 열어 본 글과 상품의 제목(코어가 붙이는 이름)에서 첫 낱말을 가져다 찾는다
 TITLES = "() => [...document.querySelectorAll('#sit_title, .bo_v_tit')].map(e => e.textContent.trim())"
 SEARCH = [(DISCOVER[3], "/bbs/search.php?sfl=wr_subject&stx="), (DISCOVER[0], "/shop/search.php?q=")]
+ITEM, LIST, BOARD, POST = DISCOVER
+MAX_PEEKS = 12  # 살 수 있는 상품, 읽을 수 있는 글, 갤러리 게시판을 찾느라 열어 보는 화면 수
 WORD = re.compile(r"[가-힣A-Za-z]{2,}")
 
 MEASURE = Path(__file__).with_name("check_site.js").read_text(encoding="utf-8")
@@ -61,6 +66,10 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(ERROR, "faint", where, f"글자색이 바탕색과 거의 같아 읽히지 않습니다: {', '.join(seen['faint'])}"))
     if seen["overlap"]:
         found.append(Finding(ERROR, "overlap", where, f"글 위에 글이 겹쳤습니다: {', '.join(seen['overlap'])}"))
+    if seen["covered"]:
+        found.append(Finding(ERROR, "covered", where, f"단추나 사진이 글을 가렸습니다: {', '.join(seen['covered'])}"))
+    if seen["broken"]:
+        found.append(Finding(WARN, "broken", where, f"짧은 낱말이 두 줄로 끊겼습니다: {', '.join(seen['broken'])}"))
     if seen["spill"]:
         found.append(Finding(ERROR, "spill", where, f"내용이 상자 밖으로 흘러나왔습니다(높이를 고정했는지 보세요): {', '.join(seen['spill'])}"))
     if seen["edge"]:
@@ -94,15 +103,17 @@ def merge_widths(findings: list[Finding]) -> list[Finding]:
     return [Finding(level, code, f"{page} @{'·'.join(merged[(level, code, page, detail)])}", detail) for level, code, page, detail in order]
 
 
+def matching(hrefs: list[str], base: str, pattern: str) -> list[str]:
+    """화면의 링크 가운데 이 사이트의 한 종류 주소를 나온 차례대로 겹치지 않게 낸다."""
+    host = urlsplit(base).netloc
+    parts = [urlsplit(href) for href in hrefs]
+    paths = [p.path + (f"?{p.query}" if p.query else "") for p in parts if p.netloc == host]
+    return [path for path in dict.fromkeys(paths) if re.search(pattern, path)]
+
+
 def discover(hrefs: list[str], base: str) -> list[str]:
     """화면의 링크에서 종류마다 하나씩 골라 주소를 낸다."""
-    host = urlsplit(base).netloc
-    paths = []
-    for href in hrefs:
-        parts = urlsplit(href)
-        if parts.netloc == host:
-            paths.append(parts.path + (f"?{parts.query}" if parts.query else ""))
-    return [found for pattern in DISCOVER if (found := next((p for p in paths if re.search(pattern, p)), None))]
+    return [found[0] for pattern in DISCOVER if (found := matching(hrefs, base, pattern))]
 
 
 def search_pages(titles: list[tuple[str, str]]) -> list[str]:
@@ -152,6 +163,36 @@ def measure_widths(browser_page, path: str, theme: str, shots: Path | None) -> l
     return merge_widths(measured)
 
 
+def measure_states(browser_page, path: str, theme: str, shots: Path | None) -> list[Finding]:
+    """처음에는 숨어 있는 모습을 눌러서 잰다: 상품 목록의 리스트형 보기, 상품 상세의 둘째 탭부터."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    def press(button, label: str) -> list[Finding] | None:
+        """누른다. 테마가 뺀 단추면 None, 누르지 못했으면 그 까닭을 낸다."""
+        browser_page.set_viewport_size({"width": WIDTHS[0], "height": HEIGHT})
+        if not button.count() or not button.is_visible():
+            return None
+        try:
+            button.click(timeout=ADD_TIMEOUT_MS)
+        except PlaywrightError as error:
+            return [Finding(WARN, "state", f"{path} ({label})", f"단추를 누르지 못해 재지 못했습니다: {str(error).splitlines()[0]}")]
+        browser_page.evaluate("() => scrollTo(0, 0)")
+        return []
+
+    def opened(button, label: str) -> list[Finding]:
+        failed = press(button, label)
+        return measure_widths(browser_page, f"{path} ({label})", theme, shots) if failed == [] else failed or []
+
+    found = opened(browser_page.locator("#container .sct_lst_list").first, "리스트형 보기")
+    if found == [] or found[0].code != "state":
+        # 코어가 고른 보기를 쿠키로 기억해, 두면 뒤의 목록도 이 모습으로 나온다
+        found += press(browser_page.locator("#container .sct_lst_gallery").first, "격자 보기로 되돌리기") or []
+    tabs = browser_page.locator("#sit_tab .tab_tit button")
+    for index in range(1, tabs.count()):
+        found += opened(tabs.nth(index), f"탭 {index + 1}")
+    return found
+
+
 def measure_filled(browser_page, path: str, theme: str, shots: Path | None) -> list[Finding]:
     found = measure_widths(browser_page, path + "#담은_뒤", theme, shots)
     return [Finding(f.level, f.code, f"{path} (담은 뒤)", f.detail) for f in found]
@@ -173,6 +214,40 @@ def measure_phone_order(browser_page, base: str, theme: str, shots: Path | None)
         return judge("/shop/orderform.php (휴대폰)", WIDTHS[-1], phone.evaluate(MEASURE), theme)
     finally:
         context.close()
+
+
+def first_with(browser_page, base: str, paths: list[str], wanted: str, peeked: dict | None = None) -> str | None:
+    """차례로 열어 보고 wanted(선택자)가 있는 첫 화면의 주소를 낸다. peeked 를 주면 열어 본 화면을 거기에 적어 다시 열지 않는다."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    def shows(path: str) -> bool:
+        try:
+            browser_page.goto(urljoin(base, path), wait_until="domcontentloaded")
+            return browser_page.query_selector(wanted) is not None
+        except PlaywrightError:
+            browser_page.wait_for_timeout(SETTLE_MS)  # 뒤늦게 뜨는 브라우저의 오류 화면이 다음 이동을 끊지 않게 기다린다
+            return False
+
+    peeked = {} if peeked is None else peeked
+    for path in paths[:MAX_PEEKS]:
+        if (path, wanted) not in peeked:
+            peeked[path, wanted] = shows(path)
+        if peeked[path, wanted]:
+            return path
+    return None
+
+
+def item_to_buy(browser_page, base: str, items: list[str]) -> str | None:
+    """고를 옵션 없이 바로 담을 수 있는 첫 상품. 없으면 까닭을 알릴 수 있게 첫 상품을 낸다."""
+    return first_with(browser_page, base, items, "body:not(:has(select.it_option)) #sit_ov_btn .sit_btn_cart") or next(iter(items), None)
+
+
+def next_pages(browser_page, base: str, hrefs: list[str], peeked: dict) -> list[str]:
+    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리 게시판을 더한다."""
+    posts = matching(hrefs, base, POST)
+    readable = first_with(browser_page, base, posts, "#bo_v", peeked)
+    gallery = first_with(browser_page, base, matching(hrefs, base, BOARD), "#bo_gall", peeked)
+    return [readable if readable and path == posts[0] else path for path in discover(hrefs, base)] + ([gallery] if gallery else [])
 
 
 def add_to_cart(browser_page, base: str, item: str, messages: list[str]) -> str | None:
@@ -282,6 +357,7 @@ def visit(browser_page, base: str, path: str, theme: str, shots: Path | None, op
         try:
             response = browser_page.goto(urljoin(base, path), wait_until="load", timeout=30000)
         except PlaywrightError as error:
+            browser_page.wait_for_timeout(SETTLE_MS)  # 뒤늦게 뜨는 브라우저의 오류 화면이 다음 이동을 끊지 않게 기다린다
             return [Finding(ERROR, "load", path, str(error).splitlines()[0])], []
         status = response.status if response else 0
         if status == 404 and optional:
@@ -293,6 +369,8 @@ def visit(browser_page, base: str, path: str, theme: str, shots: Path | None, op
         if dialogs:
             problems.append(Finding(WARN, "dialog", path, f"알림 창이 떠서 화면을 끝까지 보지 못했을 수 있습니다: {dialogs[0][:80]}"))
         measured = measure_widths(browser_page, path, theme, shots)
+        if re.search(f"{ITEM}|{LIST}", path):
+            measured += measure_states(browser_page, path, theme, shots)
         hrefs = browser_page.evaluate("() => [...document.querySelectorAll('a[href]')].map(a => a.href)")
         return problems + measured, hrefs
     finally:
@@ -300,33 +378,40 @@ def visit(browser_page, base: str, path: str, theme: str, shots: Path | None, op
             browser_page.remove_listener(event, handler)
 
 
+def look_around(page, base: str, theme: str, extra: list[str], shots: Path | None, only: bool) -> tuple[list[Finding], list[str], list[str], list[str]]:
+    """정해 둔 화면과, 거기서 링크로 이어지는 화면을 본다. 지적, 본 주소, 없어서 건너뛴 주소, 모은 링크를 낸다."""
+    findings, seen, skipped, hrefs, titles = [], [], [], [], []
+    queue = list(extra) if only else [*FIXED_PAGES, *SHOP_PAGES, *extra]
+    done, peeked = set(), {}
+    while queue:
+        path = queue.pop(0)
+        if path in done:
+            continue
+        done.add(path)
+        # 홈과 사용자가 준 주소, 화면의 링크로 찾은 주소는 반드시 열려야 한다
+        optional = path != "/" and path not in extra and path in (*FIXED_PAGES, *SHOP_PAGES)
+        found, links = visit(page, base, path, theme, shots, optional)
+        (skipped if links is None else seen).append(path)
+        findings += found
+        hrefs += links or []
+        if links:
+            titles += [(path, title) for title in page.evaluate(TITLES)]
+        if not queue and not only:
+            queue = [p for p in [*next_pages(page, base, hrefs, peeked), *search_pages(titles)] if p not in done]
+    return findings, seen, skipped, hrefs
+
+
 def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool) -> tuple[list[Finding], int, list[str]]:
     from playwright.sync_api import sync_playwright
 
-    findings, seen, skipped = [], [], []
     with sync_playwright() as play:
         browser = play.chromium.launch()
         # 움직임을 줄이면 등장 전이라 숨은 내용 때문에 잘못 재지 않는다
         page = browser.new_page(reduced_motion="reduce")
-        queue = list(extra) if only else [*FIXED_PAGES, *SHOP_PAGES, *extra]
-        done, hrefs, titles = set(), [], []
-        while queue:
-            path = queue.pop(0)
-            if path in done:
-                continue
-            done.add(path)
-            # 홈과 사용자가 준 주소, 화면의 링크로 찾은 주소는 반드시 열려야 한다
-            optional = path != "/" and path not in extra and path in (*FIXED_PAGES, *SHOP_PAGES)
-            found, links = visit(page, base, path, theme, shots, optional)
-            (skipped if links is None else seen).append(path)
-            findings += found
-            hrefs += links or []
-            if links:
-                titles += [(path, title) for title in page.evaluate(TITLES)]
-            if not queue and not only:
-                queue = [p for p in [*discover(hrefs, base), *search_pages(titles)] if p not in done]
+        findings, seen, skipped, hrefs = look_around(page, base, theme, extra, shots, only)
         if cart:
-            item = next((p for p in [*extra, *seen] if re.search(DISCOVER[0], p)), None)
+            given = [p for p in extra if re.search(ITEM, p)]
+            item = item_to_buy(page, base, list(dict.fromkeys([*given, *[p for p in seen if re.search(ITEM, p)], *matching(hrefs, base, ITEM)])))
             findings += visit_cart(page, base, item, theme, shots) if item else [Finding(WARN, "cart", "/shop/", "상품 화면을 찾지 못했습니다")]
         browser.close()
     return findings, len(seen), skipped
@@ -341,6 +426,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cart", action="store_true", help="상품 하나를 담아 장바구니와 주문서도 본다. 끝에 비운다(주문은 하지 않는다)")
     parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더")
     args = parser.parse_args(argv)
+    use_utf8()
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
     findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart)

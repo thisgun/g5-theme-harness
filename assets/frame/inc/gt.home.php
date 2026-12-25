@@ -250,3 +250,50 @@ function gt_plain($html, $length)
     $text = trim(preg_replace('/[\s\x{00a0}]+/u', ' ', $text));
     return mb_strlen($text, 'UTF-8') > $length ? mb_substr($text, 0, $length, 'UTF-8').'…' : $text;
 }
+
+/** 문서에 적은 {{회사명}} 같은 말을 쇼핑몰설정의 값으로 바꾼다. 코어의 내용 화면(bbs/content.php)과 같은 말을 쓴다. */
+function gt_fill_words($html)
+{
+    global $config, $default;
+
+    $keys = array(
+        '회사명' => 'company_name', '상호' => 'company_name', '대표자명' => 'company_owner', '사업자등록번호' => 'company_saupja_no',
+        '대표전화번호' => 'company_tel', '팩스번호' => 'company_fax', '통신판매업신고번호' => 'company_tongsin_no',
+        '사업장우편번호' => 'company_zip', '사업장주소' => 'company_addr', '운영자명' => 'name', '관리자명' => 'name',
+        '운영자e-mail' => 'email', '관리자e-mail' => 'email', '정보관리책임자명' => 'info_name',
+        '정보관리책임자e-mail' => 'info_email', '정보책임자e-mail' => 'info_email',
+    );
+    $words = array('{{쇼핑몰명}}' => gt_e($config['cf_title']), '{{홈페이지제목}}' => gt_e($config['cf_title']));
+    foreach ($keys as $word => $key) $words['{{'.$word.'}}'] = gt_e(isset($default['de_admin_'.$key]) ? $default['de_admin_'.$key] : '');
+    return str_ireplace(array_keys($words), array_values($words), $html);
+}
+
+/**
+ * 관리자 「내용관리」의 문서를 홈의 구역으로 쓴다. 문서가 없거나 비었으면 null.
+ * title 은 본문의 첫 제목(h1~h6), kicker 는 문서 제목, image 는 「상단 이미지」다. 본문에 제목이 없으면 문서 제목이 title 이 된다.
+ * title 과 html 은 코어가 거른 HTML 이라 그대로 내고, kicker 는 낼 때 gt_e() 를 거친다.
+ */
+function gt_page_section($co_id)
+{
+    $co = get_content_db($co_id);
+    if (empty($co['co_id']) || trim(strip_tags($co['co_content'])) === '') return null;
+
+    $html = gt_fill_words(conv_content($co['co_content'], $co['co_html'], 1));
+    $kicker = $co['co_subject'];
+    $title = '';
+    if (preg_match('#<h([1-6])\b[^>]*>(.*?)</h\1>#is', $html, $found, PREG_OFFSET_CAPTURE)) {
+        $title = trim(preg_replace('#<br\b[^>]*>#i', '<br>', strip_tags($found[2][0], '<br>')));
+        $html = substr_replace($html, '', $found[0][1], strlen($found[0][0]));
+    }
+    if ($title === '') {
+        $title = gt_e($kicker);
+        $kicker = '';
+    }
+
+    $file = G5_DATA_PATH.'/content/'.$co['co_id'].'_h';
+    $size = is_file($file) ? @getimagesize($file) : false;
+    return array(
+        'title' => $title, 'kicker' => $kicker, 'html' => $html,
+        'image' => $size ? array('url' => G5_DATA_URL.'/content/'.$co['co_id'].'_h?'.filemtime($file), 'width' => $size[0], 'height' => $size[1]) : null,
+    );
+}

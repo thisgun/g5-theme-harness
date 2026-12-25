@@ -29,5 +29,5 @@ $gt_content_class = 'shop-content'
         <?php } elseif ($gt_is_item) { // 상품 이름은 상품 상세 스킨이 크게 보여 준다 ?>
         <h1 class="gt-sr"><?php echo get_text($g5['title']); ?></h1>
         <?php } elseif (empty($co['co_id'])) { // 내용관리 문서는 스킨이 제목을 낸다 ?>
-        <h1 id="wrapper_title" class="gt-title"><?php echo $g5['title']; ?></h1>
+        <h1 id="wrapper_title" class="gt-title"><?php echo gt_page_title(); ?></h1>
         <?php } ?>

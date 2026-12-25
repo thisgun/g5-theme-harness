@@ -18,6 +18,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from console import use_utf8
+
 ROUTER = Path(__file__).resolve().parent / "preview" / "router.php"
 DEFAULT_PORT = 8750
 HOST = "127.0.0.1"
@@ -62,6 +64,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--php", default=shutil.which("php") or "php", help="사이트가 쓰는 PHP 실행 파일")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     args = parser.parse_args(argv)
+    use_utf8()
     install = args.install.resolve()
     problem = problem_with(install, args.theme)
     if problem is None and port_is_busy(args.port):

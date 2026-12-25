@@ -17,12 +17,15 @@ import shutil
 import sys
 from pathlib import Path
 
+from console import use_utf8
+
 FRAME = Path(__file__).resolve().parent.parent / "assets" / "frame"
 SOURCE = "basic"
 ORIGIN_FILE = "origin.json"
 THEME_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{1,49}$")
 SKIPPED_DIRS = {"mobile"}
 SKIPPED_FILES = {"css/mobile.css", "css/mobile_shop.css", "screenshot.png"}
+TEXT_FILES = {".css", ".js", ".php", ".txt", ".html", ".svg"}
 STYLES = ["gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.tone.css", "gt.motion.css"]
 SCRIPTS = ["gt.frame.js", "gt.reveal.js"]
 FONT_CSS = "https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
@@ -156,7 +159,11 @@ def clone(install: Path, theme: str, name: str, maker: str) -> Path:
             else:
                 copy_file(source / path, building / path)
         for path in frame_files():
-            copy_file(FRAME / path, building / path)
+            # 저장소를 Windows 에서 받으면 틀의 줄바꿈이 CRLF 다. 원본 테마의 파일과 같은 LF 로 맞춘다
+            if Path(path).suffix in TEXT_FILES:
+                write_text(building / path, read_text(FRAME / path))
+            else:
+                copy_file(FRAME / path, building / path)
         origin = {"source": SOURCE, "version": g5_version(install), "files": {path: digest(source / path) for path in files}}
         write_text(building / ORIGIN_FILE, json.dumps(origin, ensure_ascii=False, indent=1) + "\n")
         building.rename(target)
@@ -173,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--name", required=True)
     parser.add_argument("--maker", default="")
     args = parser.parse_args(argv)
+    use_utf8()
     try:
         target = clone(args.install.resolve(), args.theme, args.name, args.maker)
     except CloneError as error:

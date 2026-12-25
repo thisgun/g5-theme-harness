@@ -150,7 +150,7 @@ img { max-width: 100%; }
 .gt-section { max-width: calc(var(--gt-wide) + var(--gt-gutter) * 2); margin: 0 auto; padding: var(--gt-section) var(--gt-gutter) 0; }
 .gt-section:last-child { padding-bottom: var(--gt-section); }
 .gt-section__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; margin-bottom: clamp(20px, 2.5vw, 32px); }
-.gt-section__head h2 { font-size: clamp(24px, 1.1rem + 1.6vw, 36px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; text-wrap: balance; }
+.gt-section__head h2, .gt-page__text > h2 { font-size: clamp(24px, 1.1rem + 1.6vw, 36px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.3; text-wrap: balance; }
 .gt-section__head p { margin-top: 6px; color: var(--gt-ink-2); font-size: 15px; }
 .gt-empty { padding: 32px 0; color: var(--gt-ink-2); }
 

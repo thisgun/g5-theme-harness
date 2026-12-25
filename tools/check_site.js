@@ -22,7 +22,8 @@
     const tops = new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top / 4)));
     const s = getComputedStyle(e);
     const room = e.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-    return tops.size >= 3 && Math.min(room, e.closest('td, th, li, div').clientWidth) < 56;
+    const cell = Math.min(room, (e.closest('td, th, li, div') ?? document.body).clientWidth);
+    return tops.size >= 3 && cell < 56 || tops.size >= 5 && cell < 80;
   });
   // 바탕색과 거의 같은 글자색. 바탕을 확실히 아는 글자만 잰다(사진 위와 떠 있는 요소는 건너뛴다)
   // color-mix() 나 oklch() 로 만든 색은 계산값도 rgb() 가 아니므로, 한 점을 칠해 보고 읽는다
@@ -106,6 +107,30 @@
     }
   });
 
+  // 단추나 사진이 글줄의 한쪽만 가린 자리. 통째로 덮은 것은 일부러 띄운 창이고, 스크롤을 따라오는 머리는 원래 글 위를 지나간다
+  const follows = e => { for (let p = e; p; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return true; return false; };
+  const blocks = [...document.body.querySelectorAll('*')].filter(e => {
+    if (!shown(e) || e.closest('svg')) return false;
+    const s = getComputedStyle(e), c = rgb(s.backgroundColor);
+    const lined = ['Left', 'Top', 'Bottom'].every(d => parseFloat(s['border' + d + 'Width']) > 0 && paints(s['border' + d + 'Color'])); // 테두리만 있는 단추도 글자를 가른다
+    return (e.tagName === 'IMG' || (((c && c[3] >= .5) || lined) && layer(e, document.body) > 0)) && !follows(e);
+  }).map(e => ({ e, part: seenPart(e, e.getBoundingClientRect()) })).filter(b => b.part);
+  const covered = new Map();
+  for (const l of cores) for (const { e, part } of blocks) {
+    if (e.contains(l.e)) continue;
+    const w = Math.min(l.right, part.right) - Math.max(l.left, part.left), h = Math.min(l.bottom, part.bottom) - Math.max(l.top, part.top);
+    if (w < 4 || h < 3 || (w >= l.right - l.left - 2 && h >= l.bottom - l.top - 2)) continue;
+    let common = l.e; while (!common.contains(e)) common = common.parentElement;
+    if (above(e, l.e, common) && !covered.has(l.e)) covered.set(l.e, quote(l) + ' ← ' + name(e));
+  }
+
+  // 띄어쓰기 없는 짧은 낱말이나 날짜가 두 줄로 끊긴 자리
+  const broken = new Map();
+  for (const l of lines) {
+    if (l.text.length < 2 || l.text.length > 10 || /\s/.test(l.text) || broken.has(l.e)) continue;
+    if (lines.some(o => o.e === l.e && o.text === l.text && o.top >= l.bottom - 2)) broken.set(l.e, quote(l));
+  }
+
   // 바탕이나 테두리가 있는 상자의 위아래로 흘러나온 글과 그림. 테두리에 걸쳐 놓은 이름표는 문제가 아니다
   const icons = [...document.body.querySelectorAll('img, i, a, span')].filter(e => shown(e) && (e.tagName === 'IMG' || /url\(/.test(getComputedStyle(e).backgroundImage)))
     .map(e => ({ e, text: e.getAttribute('alt') || e.title || '그림', part: seenPart(e, e.getBoundingClientRect()) })).filter(l => l.part).map(l => ({ e: l.e, text: l.text, ...l.part }));
@@ -143,15 +168,22 @@
     probe.style.color = ''; probe.style.color = `var(${p}, transparent)`;
     return CSS.supports('color', getComputedStyle(probe).getPropertyValue(p).trim()) ? rgb(getComputedStyle(probe).color) : null;
   }).filter(c => c && c[3] > 0).map(c => hue(c.slice(0, 3))).filter(h => h !== null);
+  const strange = c => { const v = rgb(c); if (!v || v[3] < .1) return false; const h = hue(v.slice(0, 3)); return h !== null && known.length > 0 && !known.some(k => Math.min(Math.abs(k - h), 360 - Math.abs(k - h)) <= 35); };
+  // 색이 도는 바탕 위에 남은 흰 바탕. 테마가 상자나 단추의 색으로 흰색을 정했거나, 바탕으로 쓰는 토큰의 색 그대로면 문제가 아니다
+  const plain = c => Math.min(...c.slice(0, 3)) >= 225 && Math.max(...c.slice(0, 3)) - Math.min(...c.slice(0, 3)) <= 3;
+  const grounds = new Map(rules.flatMap(r => [...r.style].filter(p => /^--gt-(surface|raised|fill)/.test(p))).map(p => { probe.style.color = `var(${p})`; return [p, rgb(getComputedStyle(probe).color)]; }));
   probe.remove();
-  const strange = c => { const v = rgb(c); if (!v || v[3] < .1) return false; const h = hue(v.slice(0, 3)); return h !== null && !known.some(k => Math.min(Math.abs(k - h), 360 - Math.abs(k - h)) <= 35); };
+  const tinted = grounds.has('--gt-surface') && !['--gt-surface', '--gt-raised', '--gt-fill'].some(p => grounds.has(p) && plain(grounds.get(p)));
+  const isGround = v => [...grounds.values()].some(g => g.slice(0, 3).every((n, i) => Math.abs(n - v[i]) <= 1));
+  const leftover = (e, c) => { const r = e.getBoundingClientRect(), v = rgb(c); return tinted && r.width > 30 && r.height > 14 && v && v[3] > .5 && plain(v) && !isGround(v); };
   const offTone = new Map();
-  if (known.length) for (const e of document.body.querySelectorAll('*')) {
+  if (known.length || tinted) for (const e of document.body.querySelectorAll('*')) {
     if (!shown(e) || e.closest('svg, iframe, [class*="sns"], [id*="sns"], [class*="pay"], [id*="settle"], #bo_v_con, #sit_inf_explan, #ctt_con, #ans_con, .sit_use_p, .sit_qa_con, .review_detail, .con_inner, .hd_pops_con')) continue;
     const s = getComputedStyle(e), text = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
-    const [what, c] = text && strange(s.color) ? ['글', s.color] : strange(s.backgroundColor) ? ['바탕', s.backgroundColor]
+    const [what, c] = text && strange(s.color) ? ['글', s.color] : strange(s.backgroundColor) || leftover(e, s.backgroundColor) ? ['바탕', s.backgroundColor]
       : parseFloat(s.borderTopWidth) > 0 && strange(s.borderTopColor) ? ['테두리', s.borderTopColor] : parseFloat(s.borderBottomWidth) > 0 && strange(s.borderBottomColor) ? ['테두리', s.borderBottomColor] : [];
-    if (what && !offTone.has(what + c)) offTone.set(what + c, name(e) + ' ' + what + ' ' + c);
+    const kind = what && (what === '바탕' && leftover(e, c) ? name(e) : what + c); // 흰 바탕은 색이 모두 같으므로 자리마다 알린다
+    if (what && !offTone.has(kind)) offTone.set(kind, name(e) + ' ' + what + ' ' + c);
   }
   const inHead = [...document.querySelectorAll('.gt-header')].length;
   return {
@@ -160,6 +192,8 @@
     squeezed: squeezed.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     faint: faint.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     overlap: [...overlap.values()].slice(0, 4),
+    covered: [...covered.values()].slice(0, 4),
+    broken: [...broken.values()].slice(0, 4),
     spill: [...spill.values()].slice(0, 4),
     edge: past.slice(0, 4).map(([e, over]) => name(e) + ' ' + Math.round(over) + 'px'),
     offTone: [...offTone.values()].slice(0, 6),

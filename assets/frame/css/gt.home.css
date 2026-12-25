@@ -12,6 +12,7 @@
 .gt-hero__copy { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 0 var(--gt-gutter) 92px; }
 .gt-hero__eyebrow { color: var(--gt-hero-point); font-size: 14px; font-weight: 700; }
 .gt-hero__copy strong { max-width: 11em; margin-top: 10px; font-size: clamp(32px, 1.2rem + 3.2vw, 60px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.22; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
+.gt-hero__copy em { color: var(--gt-hero-point); font-style: normal; }
 .gt-hero__desc { max-width: 26em; margin-top: 12px; color: color-mix(in srgb, var(--gt-hero-ink) 76%, var(--gt-hero-tint)); font-size: clamp(16px, 0.9rem + 0.4vw, 19px); }
 .gt-hero__copy .gt-btn { margin-top: 24px; border-color: var(--gt-hero-ink); background: var(--gt-hero-ink); color: var(--gt-hero-tint); }
 .gt-hero a:hover > .gt-hero__copy .gt-btn { border-color: var(--gt-hero-point); background: var(--gt-hero-point); }
@@ -169,3 +170,26 @@
 .gt-review__meta { display: block; margin-top: 2px; color: var(--gt-ink-2); font-size: 13px; }
 
 @media (prefers-reduced-motion: reduce) { .gt-card__img img, .gt-quick__icon img { transition: none; } }
+
+/* 내용관리의 문서로 만든 글 구역. 순서를 바꾼 짜임은 .gt-page--아이디 로 준다 */
+.gt-page { display: grid; gap: 32px; align-items: center; }
+.gt-page__text { min-width: 0; font-size: 16px; line-height: 1.7; word-break: keep-all; overflow-wrap: anywhere; }
+.gt-page__text > :is(ul, ol) { list-style: none; padding: 0; }
+.gt-kicker { color: var(--gt-brand); font-size: 14px; font-weight: 700; }
+.gt-page__text > h2 { margin: 8px 0 clamp(20px, 2.4vw, 32px); }
+.gt-page__text > p:not(.gt-kicker) { max-width: 36em; color: var(--gt-ink-2); }
+.gt-page__text > p + p { margin-top: 14px; }
+.gt-page__text a { color: var(--gt-brand); font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.gt-page__text > ul { display: grid; gap: 10px; margin: 24px 0; }
+.gt-page__text > ul li { position: relative; padding-left: 18px; }
+.gt-page__text > ul li::before { content: ""; position: absolute; top: .7em; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--gt-brand); }
+.gt-page__text > ol { counter-reset: gt-step; margin-top: 28px; border-top: 1px solid var(--gt-line-strong); }
+.gt-page__text > ol li { counter-increment: gt-step; position: relative; padding: 18px 0 18px 56px; border-bottom: 1px solid var(--gt-line); color: var(--gt-ink-2); font-size: 15px; }
+.gt-page__text > ol li::before { content: counter(gt-step); position: absolute; top: 16px; left: 0; color: var(--gt-brand); font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.gt-page__text > ol strong { display: block; color: var(--gt-ink); font-size: 16px; }
+.gt-page__text > table { width: 100% !important; margin-top: 28px; border: 0; border-top: 1px solid var(--gt-line-strong); border-collapse: collapse; }
+.gt-page__text > table :is(th, td) { padding: 14px 0; border: 0; border-bottom: 1px solid var(--gt-line); color: var(--gt-ink-2); text-align: left; vertical-align: top; }
+.gt-page__text > table :is(th, td):first-child { width: 7em; padding-right: 12px; color: var(--gt-ink); font-weight: 700; }
+.gt-page__image { overflow: hidden; aspect-ratio: 4 / 3; border-radius: var(--gt-radius-l); background: var(--gt-surface-2); }
+.gt-page__image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (min-width: 1024px) { .gt-page.has-image { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(48px, 6vw, 96px); } }

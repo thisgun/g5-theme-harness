@@ -20,5 +20,5 @@ include_once(G5_THEME_PATH.'/inc/header.php');
     <?php if (defined('_INDEX_')) { ?>
     <h1 class="gt-sr"><?php echo get_text($config['cf_title']); ?></h1>
     <?php } elseif (empty($co['co_id'])) { // 내용관리 문서는 스킨이 제목을 낸다 ?>
-    <h1 id="container_title" class="gt-title"><?php echo get_head_title($g5['title']); ?></h1>
+    <h1 id="container_title" class="gt-title"><?php echo gt_page_title(); ?></h1>
     <?php } ?>

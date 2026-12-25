@@ -12,6 +12,18 @@ function gt_e($text)
     return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8', false);
 }
 
+/**
+ * 본문 맨 위의 제목. 코어의 문서 제목에는 「3 페이지」, 「상품리스트」, 「글 제목 > 게시판」 같은 꼬리가 붙어 있다.
+ * 화면에는 게시판과 분류의 이름만 크게 보여 준다. 글 제목은 게시판 스킨이 바로 아래에 낸다.
+ */
+function gt_page_title()
+{
+    global $g5;
+
+    $title = !empty($g5['board_title']) ? $g5['board_title'] : preg_replace('/ 상품리스트$/u', '', $g5['title']);
+    return gt_e(strip_tags($title));
+}
+
 function gt_uses_shop()
 {
     return defined('G5_USE_SHOP') && G5_USE_SHOP;

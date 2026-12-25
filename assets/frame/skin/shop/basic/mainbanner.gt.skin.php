@@ -3,7 +3,8 @@ if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
 
 /*
  * 홈의 큰 배너. gt_display_banner() 가 부르며 $result 는 노출 중인 배너다. 그림이 없는 배너는 건너뛴다.
- * 배너관리의 「대체텍스트」에 | 가 있으면 그림 위에 글로 얹는다: 작은 글 | 큰 글 | 설명(없어도 된다)
+ * 배너관리의 「대체텍스트」에 | 가 있으면 그림 위에 글로 얹는다: 작은 글 | 큰 글 | 설명 | 단추 글(뒤의 둘은 없어도 된다)
+ * 큰 글에 앞뒤를 띄어 쓴 / 를 넣으면 거기서 줄을 바꾸고 뒤쪽을 강조색으로 낸다.
  * | 가 없으면 글까지 그려 넣은 그림으로 보고 그림만 낸다.
  */
 $gt_slides = array();
@@ -12,7 +13,7 @@ while ($row = sql_fetch_array($result)) {
     $gt_file = G5_DATA_PATH.'/banner/'.$row['bn_id'];
     $gt_size = is_file($gt_file) ? @getimagesize($gt_file) : false;
     if (!$gt_size) continue;
-    $gt_copy = strpos($row['bn_alt'], '|') !== false ? array_pad(array_map('trim', explode('|', $row['bn_alt'], 3)), 3, '') : null;
+    $gt_copy = strpos($row['bn_alt'], '|') !== false ? array_pad(array_map('trim', explode('|', $row['bn_alt'], 4)), 4, '') : null;
     if ($gt_copy) $gt_has_copy = true;
     $gt_slides[] = array('row' => $row, 'size' => $gt_size, 'copy' => $gt_copy);
 }
@@ -36,9 +37,9 @@ $gt_total = count($gt_slides);
                 <?php if ($gt_copy) { ?>
                 <span class="gt-hero__copy">
                     <?php if ($gt_copy[0] !== '') { ?><span class="gt-hero__eyebrow"><?php echo get_text($gt_copy[0]); ?></span><?php } ?>
-                    <strong><?php echo get_text($gt_copy[1]); ?></strong>
+                    <strong><?php echo preg_replace('# / (.+)$#u', '<br><em>$1</em>', get_text($gt_copy[1])); ?></strong>
                     <?php if ($gt_copy[2] !== '') { ?><span class="gt-hero__desc"><?php echo get_text($gt_copy[2]); ?></span><?php } ?>
-                    <?php if ($gt_href !== '') { ?><span class="gt-btn gt-btn--fill">자세히 보기</span><?php } ?>
+                    <?php if ($gt_href !== '') { ?><span class="gt-btn gt-btn--fill"><?php echo $gt_copy[3] !== '' ? get_text($gt_copy[3]) : '자세히 보기'; ?></span><?php } ?>
                 </span>
                 <?php } ?>
             </<?php echo $gt_href !== '' ? 'a' : 'div'; ?>>
