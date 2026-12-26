@@ -44,6 +44,21 @@ def test_keeps_the_license_and_changes_the_name(install):
     assert "LESSER GENERAL PUBLIC LICENSE" in readme
 
 
+def admin_reads(readme):
+    """관리자 테마설정(adm/admin.lib.php 의 get_theme_info)이 readme.txt 를 읽는 방법. 줄마다 하나라도 맞지 않으면 PHP 경고가 뜬다."""
+    keys = ["Theme Name", "Theme URI", "Maker", "Maker URI", "Version", "Detail", "License", "License URI"]
+    return {key: re.match(rf"^{key}:(.+)$", line.strip(), re.I)[1].strip() for key, line in zip(keys, readme.splitlines())}
+
+
+@pytest.mark.parametrize("maker, shown", [("새 사람", "새 사람"), ("", "-")])
+def test_the_admin_theme_list_can_read_every_line_of_the_readme(install, maker, shown):
+    info = admin_reads((clone(install, "my-theme", "내 테마", maker) / "readme.txt").read_text(encoding="utf-8"))
+
+    assert (info["Theme Name"], info["Maker"]) == ("내 테마", shown)
+    # PHP 에서 "0" 은 거짓이라, 관리자 화면이 갈 곳 없는 링크를 만들지 않는다
+    assert (info["Theme URI"], info["Maker URI"]) == ("0", "0")
+
+
 def test_turns_the_original_blue_into_the_theme_color(install):
     css = (clone(install, "my-theme", "내 테마", "") / "css/default.css").read_text(encoding="utf-8")
 
@@ -94,7 +109,7 @@ def test_a_clone_that_stops_halfway_leaves_nothing(install, monkeypatch):
 
     def full_disk(source, target):
         copied.append(target)
-        if len(copied) == 3:
+        if len(copied) == 2:
             raise OSError("디스크가 가득 찼습니다")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(source.read_bytes())
@@ -126,3 +141,20 @@ def test_writes_one_kind_of_line_ending(install, tmp_path, monkeypatch):
 
     assert (target / "css/gt.tokens.css").read_bytes() == b"a {}\nb {}\n"
     assert (target / "logo.png").read_bytes() == b"\x89PNG\r\n"  # 그림은 한 글자도 바꾸지 않는다
+
+
+def test_the_login_screens_get_the_header_and_footer(install):
+    target = clone(install, "my-theme", "내 테마", "")
+    head, tail = ((target / name).read_text(encoding="utf-8") for name in ("head.sub.php", "tail.sub.php"))
+
+    # 본보기의 head.sub.php 는 PHP 를 닫고 끝난다. 다시 열지 않으면 코드가 글자로 나간다
+    assert head.rstrip().splitlines()[-1].startswith("<?php include G5_THEME_PATH.'/inc/login.head.php';")
+    assert tail.index("inc/login.tail.php") < tail.index("run_event('tail_sub')")
+
+
+def test_the_header_line_joins_an_open_php_block(install):
+    path = install / "theme/basic/head.sub.php"
+    path.write_text(path.read_text(encoding="utf-8") + "<body>\n<?php\nif ($is_member) {\n}", encoding="utf-8")
+
+    head = (clone(install, "my-theme", "내 테마", "") / "head.sub.php").read_text(encoding="utf-8")
+    assert "}\ninclude G5_THEME_PATH.'/inc/login.head.php';" in head

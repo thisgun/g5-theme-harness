@@ -7,6 +7,7 @@ $gt_company = gt_company();
 $gt_name = isset($gt_company['상호']) ? $gt_company['상호'] : $config['cf_title'];
 $gt_tel = isset($gt_company['전화']) ? $gt_company['전화'] : '';
 $gt_news = gt_news_board();
+$gt_action = gt_is_form_page() ? null : gt_action();
 ?>
 <footer class="gt-footer">
     <div class="gt-footer__in">
@@ -38,6 +39,7 @@ $gt_news = gt_news_board();
         <ul class="gt-footer__policy">
             <li><a href="<?php echo get_pretty_url('content', 'provision'); ?>">이용약관</a></li>
             <li><a href="<?php echo get_pretty_url('content', 'privacy'); ?>"><strong>개인정보처리방침</strong></a></li>
+            <?php foreach (isset($gt_config['footer_pages']) ? $gt_config['footer_pages'] : array() as $gt_page_id) if ($gt_item = gt_page_link($gt_page_id)) echo '<li>'.gt_link($gt_item).'</li>'; ?>
         </ul>
         <?php if ($gt_company) { ?>
         <dl class="gt-footer__company">
@@ -49,6 +51,12 @@ $gt_news = gt_news_board();
         <p class="gt-footer__copy">&copy; <?php echo date('Y', G5_SERVER_TIME); ?> <?php echo gt_e($gt_name); ?>. All rights reserved.</p>
     </div>
 </footer>
+<?php if ($gt_action) { // 휴대폰 아래에 붙는 단추 ?>
+<div class="gt-bar">
+    <?php if (gt_phone() !== '') { ?><a class="gt-btn" href="<?php echo gt_e(gt_phone_url()); ?>"><?php echo gt_icon('phone'); ?>전화하기</a><?php } ?>
+    <?php echo gt_link($gt_action, 'gt-btn gt-btn--cta'); ?>
+</div>
+<?php } ?>
 <button type="button" class="gt-up" data-gt-up hidden><?php echo gt_icon('up'); ?><span class="gt-sr">맨 위로</span></button>
 <?php
 if ($config['cf_analytics']) {

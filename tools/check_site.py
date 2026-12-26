@@ -1,9 +1,10 @@
 """미리보기나 실제 사이트를 브라우저로 열어 테마의 화면을 검사한다. 읽기만 한다. --cart 를 줄 때만 상품 하나를 담았다가 비운다.
 
-    python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart] [--shots <폴더>] [--page <주소> ...]
+    python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--shots <폴더>] [--page <주소> ...]
 
 홈, 게시판 목록·글, 갤러리 게시판, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
-첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을 하나씩 열어 본다.
+첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을, 회원가입은 약관에 동의한 뒤의 화면을 열어 본다.
+쇼핑몰을 쓰지 않는 사이트는 --no-shop 으로 쇼핑몰 화면을 뺀다. 손님이 쓸 수 있는 게시판이면 글쓰기 화면도 본다(쓰지는 않는다).
 오류가 하나라도 있으면 1 로 끝난다.
 """
 from __future__ import annotations
@@ -27,8 +28,10 @@ PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML
 ERROR, WARN = "오류", "주의"
 # 글자로 나온 PHP 오류. 본문 글이 우연히 맞지 않게 파일과 줄 번호까지 본다
 PHP_ERROR = re.compile(r"(?:Warning|Notice|Deprecated|Fatal error|Parse error)</?b?>?:.{0,400}? on line ", re.S)
+REGISTER = "/bbs/register.php"
 FIXED_PAGES = ["/", "/bbs/faq.php", "/bbs/qalist.php", "/bbs/new.php", "/bbs/search.php?sfl=wr_subject&stx=test",
-               "/bbs/login.php", "/bbs/register.php", "/content/company", "/bbs/content.php?co_id=privacy"]
+               "/bbs/login.php", REGISTER, "/bbs/password_lost.php", "/content/company", "/bbs/content.php?co_id=privacy"]
+SHOP = r"^/shop/"
 SHOP_PAGES = ["/shop/", "/shop/listtype.php?type=1", "/shop/cart.php", "/shop/search.php?q=%EC%83%81%ED%92%88",
               "/shop/orderinquiry.php", "/shop/itemuselist.php", "/shop/itemqalist.php", "/shop/couponzone.php"]
 # 홈에서 첫 링크를 찾아 들어가 보는 화면
@@ -193,6 +196,27 @@ def measure_states(browser_page, path: str, theme: str, shots: Path | None) -> l
     return found
 
 
+def measure_register_form(browser_page, theme: str, shots: Path | None) -> list[Finding]:
+    """약관에 동의하면 나오는 가입 정보 화면을 잰다. 가입은 하지 않는다."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    label = f"{REGISTER} (동의한 뒤)"
+    browser_page.set_viewport_size({"width": WIDTHS[0], "height": HEIGHT})
+    if not browser_page.locator("#fregister").count():
+        return []
+    try:
+        # 그림으로 바꾼 체크 칸은 눌리지 않는 테마가 있어 값을 직접 넣는다
+        browser_page.evaluate("() => document.querySelectorAll('#fregister input[name^=agree]').forEach(e => { e.checked = true; })")
+        with browser_page.expect_navigation(wait_until="load", timeout=ADD_TIMEOUT_MS):
+            browser_page.locator("#fregister [type=submit]").first.click(timeout=ADD_TIMEOUT_MS)
+    except PlaywrightError as error:
+        return [Finding(WARN, "state", label, f"약관에 동의하고 넘어가지 못해 재지 못했습니다: {str(error).splitlines()[0]}")]
+    if not browser_page.locator("#fregisterform").count():
+        return [Finding(WARN, "state", label, "가입 정보 화면이 나오지 않아 재지 못했습니다(본인확인을 먼저 하는 사이트일 수 있습니다)")]
+    broken = [Finding(ERROR, "php", label, "PHP 경고나 오류가 화면에 나옵니다")] if PHP_ERROR.search(browser_page.content()) else []
+    return broken + measure_widths(browser_page, label, theme, shots)
+
+
 def measure_filled(browser_page, path: str, theme: str, shots: Path | None) -> list[Finding]:
     found = measure_widths(browser_page, path + "#담은_뒤", theme, shots)
     return [Finding(f.level, f.code, f"{path} (담은 뒤)", f.detail) for f in found]
@@ -242,12 +266,15 @@ def item_to_buy(browser_page, base: str, items: list[str]) -> str | None:
     return first_with(browser_page, base, items, "body:not(:has(select.it_option)) #sit_ov_btn .sit_btn_cart") or next(iter(items), None)
 
 
-def next_pages(browser_page, base: str, hrefs: list[str], peeked: dict) -> list[str]:
-    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리 게시판을 더한다."""
+def next_pages(browser_page, base: str, hrefs: list[str], peeked: dict, shop: bool = True) -> list[str]:
+    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리 게시판과 손님이 쓸 수 있는 글쓰기를 더한다."""
     posts = matching(hrefs, base, POST)
     readable = first_with(browser_page, base, posts, "#bo_v", peeked)
-    gallery = first_with(browser_page, base, matching(hrefs, base, BOARD), "#bo_gall", peeked)
-    return [readable if readable and path == posts[0] else path for path in discover(hrefs, base)] + ([gallery] if gallery else [])
+    boards = matching(hrefs, base, BOARD)
+    gallery = first_with(browser_page, base, boards, "#bo_gall", peeked)
+    writable = first_with(browser_page, base, boards, "#container a[href*='/write.php?bo_table=']", peeked)
+    found = [path for path in discover(hrefs, base) if shop or not re.search(SHOP, path)]
+    return [readable if readable and path == posts[0] else path for path in found] + [path for path in (gallery, writable and writable.replace("board.php", "write.php")) if path]
 
 
 def add_to_cart(browser_page, base: str, item: str, messages: list[str]) -> str | None:
@@ -372,16 +399,18 @@ def visit(browser_page, base: str, path: str, theme: str, shots: Path | None, op
         if re.search(f"{ITEM}|{LIST}", path):
             measured += measure_states(browser_page, path, theme, shots)
         hrefs = browser_page.evaluate("() => [...document.querySelectorAll('a[href]')].map(a => a.href)")
+        if path == REGISTER:
+            measured += measure_register_form(browser_page, theme, shots)
         return problems + measured, hrefs
     finally:
         for event, handler in handlers.items():
             browser_page.remove_listener(event, handler)
 
 
-def look_around(page, base: str, theme: str, extra: list[str], shots: Path | None, only: bool) -> tuple[list[Finding], list[str], list[str], list[str]]:
+def look_around(page, base: str, theme: str, extra: list[str], shots: Path | None, only: bool, shop: bool = True) -> tuple[list[Finding], list[str], list[str], list[str]]:
     """정해 둔 화면과, 거기서 링크로 이어지는 화면을 본다. 지적, 본 주소, 없어서 건너뛴 주소, 모은 링크를 낸다."""
     findings, seen, skipped, hrefs, titles = [], [], [], [], []
-    queue = list(extra) if only else [*FIXED_PAGES, *SHOP_PAGES, *extra]
+    queue = list(extra) if only else [*FIXED_PAGES, *(SHOP_PAGES if shop else []), *extra]
     done, peeked = set(), {}
     while queue:
         path = queue.pop(0)
@@ -397,18 +426,18 @@ def look_around(page, base: str, theme: str, extra: list[str], shots: Path | Non
         if links:
             titles += [(path, title) for title in page.evaluate(TITLES)]
         if not queue and not only:
-            queue = [p for p in [*next_pages(page, base, hrefs, peeked), *search_pages(titles)] if p not in done]
+            queue = [p for p in [*next_pages(page, base, hrefs, peeked, shop), *search_pages(titles)] if p not in done]
     return findings, seen, skipped, hrefs
 
 
-def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool) -> tuple[list[Finding], int, list[str]]:
+def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool, shop: bool = True) -> tuple[list[Finding], int, list[str]]:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
         browser = play.chromium.launch()
         # 움직임을 줄이면 등장 전이라 숨은 내용 때문에 잘못 재지 않는다
         page = browser.new_page(reduced_motion="reduce")
-        findings, seen, skipped, hrefs = look_around(page, base, theme, extra, shots, only)
+        findings, seen, skipped, hrefs = look_around(page, base, theme, extra, shots, only, shop)
         if cart:
             given = [p for p in extra if re.search(ITEM, p)]
             item = item_to_buy(page, base, list(dict.fromkeys([*given, *[p for p in seen if re.search(ITEM, p)], *matching(hrefs, base, ITEM)])))
@@ -423,13 +452,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--theme", required=True)
     parser.add_argument("--page", action="append", default=[], help="더 볼 주소(여러 번). 예) shop/item.php?it_id=...")
     parser.add_argument("--only", action="store_true", help="--page 로 준 화면만 본다")
-    parser.add_argument("--cart", action="store_true", help="상품 하나를 담아 장바구니와 주문서도 본다. 끝에 비운다(주문은 하지 않는다)")
+    parts = parser.add_mutually_exclusive_group()
+    parts.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
+    parts.add_argument("--cart", action="store_true", help="상품 하나를 담아 장바구니와 주문서도 본다. 끝에 비운다(주문은 하지 않는다)")
     parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더")
     args = parser.parse_args(argv)
     use_utf8()
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
-    findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart)
+    findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart, not args.no_shop)
     for f in sorted(findings, key=lambda f: f.level != ERROR):
         print(f"[{f.level}] {f.code}: {f.page} — {f.detail}")
     if skipped:

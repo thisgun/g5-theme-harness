@@ -5,6 +5,10 @@ if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
  * 이 테마의 틀 설정. 색과 글꼴은 css/gt.tokens.css 에서 바꾼다.
  */
 $gt_config = array(
+    // 쇼핑몰을 쓰는 사이트인가. 병원·회사·단체처럼 팔지 않는 사이트는 false 로 둔다.
+    // 영카트가 설치돼 있어도 장바구니와 상품 메뉴가 나오지 않고, /shop/ 은 첫 화면으로 간다.
+    'use_shop' => true,
+
     // 로고: 'text' 는 사이트 이름을 글자로, 'image' 는 아래 주소의 그림으로 낸다.
     'logo_type'  => 'text',
     'logo_text'  => '',   // 비우면 환경설정의 홈페이지 제목
@@ -23,10 +27,24 @@ $gt_config = array(
         'new'     => array('name' => '새로 들어왔어요', 'text' => '최신상품을 먼저 만나 보세요.'),
         'picks'   => array('name' => '골라 둔 상품', 'text' => ''),
         'reviews' => array('name' => '써 본 사람들의 후기', 'text' => '최근에 올라온 후기예요.'),
+        'news'    => array('name' => '새 소식', 'text' => ''), // 쇼핑몰이 아닌 첫 화면의 news 구역
     ),
 
-    // 꼬리에 새 글을 보여 줄 게시판. 비우면 나오지 않는다.
+    // 쇼핑몰이 아닌 첫 화면의 구역과 순서: '내용관리 문서의 아이디' => '모양'. 비우면 게시판마다 최신 글을 낸다.
+    // 모양: hero 큰 그림, hours 시간표와 오늘 상태, list 항목, steps 순서, people 사람, news 새 글, contact 문의, place 오시는 길, page 글과 사진.
+    // 모양 이름은 inc/site/ 의 파일 이름이다. news 말고는 문서가 없으면 그 구역이 빠진다.
+    // 예) array('hero' => 'hero', 'hours' => 'hours', 'service' => 'list', 'news' => 'news', 'contact' => 'contact', 'location' => 'place')
+    'sections' => array(),
+    'hours_words' => array('open' => '영업', 'closed' => '휴무'), // 오늘 상태에 쓰는 말. 병원은 진료, 휴진
+
+    // 사이트에서 가장 바라는 행동(예약, 상담 신청). 이름을 적으면 머리와 큰 그림에 단추가, 휴대폰 아래에 전화와 단추가 붙는다.
+    // 주소가 # 으로 시작하면 첫 화면의 그 구역으로 간다. 예) 'name' => '예약하기', 'url' => '#contact'
+    'action' => array('name' => '', 'url' => ''),
+
+    // 꼬리와 news 구역에 새 글을 보여 줄 게시판. 비우면 나오지 않는다.
     'news_board' => 'notice',
+    'photo_board' => '', // news 구역에 작은 사진과 함께 보여 줄 게시판
+    'footer_pages' => array(), // 꼬리의 약관 옆에 더할 내용관리 문서의 아이디. 문서가 있을 때만 나온다
 
     // 회사 정보: 쇼핑몰을 쓰면 쇼핑몰 설정의 사업자 정보가 먼저다. 쇼핑몰이 없는 사이트만 여기에 적는다.
     'company' => array(

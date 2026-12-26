@@ -117,3 +117,16 @@
 #container .sct_cartop_wr { border: 1px solid var(--gt-line-strong); border-radius: var(--gt-radius); background: var(--gt-raised); color: var(--gt-ink); opacity: 1; }
 #container .sct_cartop_wr :is(.cartopt_cart_btn, .cartopt_close_btn) { min-height: 44px; border: 1px solid var(--gt-fill); border-radius: var(--gt-radius-pill); background: var(--gt-fill); color: var(--gt-on-fill); font-weight: 700; }
 #container .sct_cartop_wr .cartopt_close_btn { background: none; color: var(--gt-ink); }
+
+/* 가입 정보, 자주 묻는 질문, 아이디 찾기에 남은 청회색 테두리와 흰 바탕 띠 */
+#container #register_form { background: none; }
+#container .register_form_inner { border-color: var(--gt-line); border-radius: var(--gt-radius); background: var(--gt-raised); }
+#container :is(#register_form h2, #fregister section, #sns_register, #faq_con li, #faq_con .con_inner, #sch_res_detail) { border-color: var(--gt-line); }
+#container #faq_con :is(.tit_bg, .tit_btn, .tit_btn i, .closer_btn) { background: none; color: var(--gt-ink-2); }
+#container #faq_con .con_inner .tit_bg { background: var(--gt-surface-2); color: var(--gt-ink); }
+#container #find_info .new_win_con { border: 1px solid var(--gt-line); border-radius: var(--gt-radius); background: var(--gt-raised); }
+#container .chk_box input[type="checkbox"] + label span { border-color: var(--gt-line-strong); }
+#container #ctt_con :is(th, a) { background: none; color: var(--gt-ink); }
+#container #ctt_con th { font-weight: 600; }
+/* 옅은 회색 그림 단추: 바탕에 묻혀 누를 수 있는지 보이지 않는다 */
+#container :is(.btn_bo_user, .btn_bo_user *, .bo_v_com, .cmt_btn, .btn_cm_opt) :is(.btn_b01, .btn_b02, .fa, i), #container :is(.btn_b01, .btn_cm_opt) { color: var(--gt-ink-2); }

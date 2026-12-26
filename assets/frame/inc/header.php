@@ -2,7 +2,7 @@
 if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
 
 /*
- * 커뮤니티와 쇼핑몰이 함께 쓰는 머리. head.php 와 shop/shop.head.php 가 부른다.
+ * 커뮤니티와 쇼핑몰이 함께 쓰는 머리. head.php, shop/shop.head.php, 로그인 화면의 inc/login.head.php 가 부른다.
  * GT_HERO 가 정의된 화면(첫 화면에 큰 그림이 있는 홈)에서는 그림 위에 투명하게 떠 있다가 스크롤하면 바탕이 생긴다.
  */
 include_once(G5_THEME_PATH.'/inc/gt.lib.php');
@@ -17,6 +17,7 @@ $gt_notice = array('name' => $gt_config['notice_text'], 'url' => $gt_config['not
 if ($gt_notice['name'] === '' && $gt_first_benefit = current(gt_benefits())) {
     $gt_notice = array('name' => $gt_first_benefit['title'], 'url' => $gt_first_benefit['url']);
 }
+$gt_action = gt_action();
 $gt_cart_count = gt_uses_shop() ? (int) get_boxcart_datas_count() : 0;
 ?>
 <a class="gt-skip" href="#container">본문 바로가기</a>
@@ -74,6 +75,10 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
         </nav>
 
         <div class="gt-header__tools">
+            <?php if ($gt_action) { ?>
+            <?php if (gt_phone() !== '') { ?><a class="gt-header__tel" href="<?php echo gt_e(gt_phone_url()); ?>"><?php echo gt_icon('phone'); ?><span class="gt-sr">전화 </span><?php echo gt_e(gt_phone()); ?></a><?php } ?>
+            <?php echo gt_link($gt_action, 'gt-btn gt-btn--cta gt-header__cta'); ?>
+            <?php } ?>
             <?php if ($gt_is_shop) { ?>
             <form class="gt-find" method="get" action="<?php echo G5_SHOP_URL; ?>/search.php" role="search">
                 <label for="gt-find-input" class="gt-sr">상품 검색</label>

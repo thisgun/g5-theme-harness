@@ -6,6 +6,8 @@ if (!defined('_INDEX_')) define('_INDEX_', true);
 include_once(G5_THEME_PATH.'/inc/gt.lib.php');
 include_once(G5_THEME_PATH.'/inc/gt.home.php');
 
+if (!gt_uses_shop()) goto_url(G5_URL.'/'); // 쇼핑몰을 쓰지 않는 사이트
+
 add_stylesheet('<link rel="stylesheet" href="'.G5_THEME_CSS_URL.'/gt.home.css">', 101);
 add_javascript('<script src="'.G5_THEME_JS_URL.'/theme.shop.list.js"></script>', 10); // 카드의 「담기」
 

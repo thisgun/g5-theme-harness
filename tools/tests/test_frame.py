@@ -11,7 +11,7 @@ HTML = """<!doctype html><html lang="ko"><meta charset="utf-8"><style>{css}</sty
 <li class="gt-nav__item" data-gt-menu id="sub"><a class="gt-nav__link" href="#news">소식</a><div class="gt-sub"><ul><li><a href="#">공지</a></li></ul></div></li>
 <li class="gt-nav__item is-sale" id="sale"><a class="gt-nav__link" href="#">할인상품</a></li></ul></nav>
 <form class="gt-find"><input type="search"><button type="submit" id="find">찾기</button></form></div></header>
-<dialog id="gt-drawer" class="gt-drawer"><button type="button" data-gt-close>닫기</button></dialog>
+<dialog id="gt-drawer" class="gt-drawer"><button type="button" data-gt-close>닫기</button><a href="#one" id="inside">구역으로</a><a href="javascript:void 0" id="away">다른 화면</a></dialog>
 <main id="container" class="gt-main gt-main--home">
 <section class="gt-hero" data-gt-hero><div class="gt-hero__track" data-gt-track>
 <div class="gt-hero__slide"><a href="#hit">1<span class="gt-hero__copy" id="copy"><span class="gt-btn gt-btn--fill" id="more">자세히 보기</span></span></a></div><div class="gt-hero__slide">2</div><div class="gt-hero__slide">3</div></div>
@@ -257,3 +257,12 @@ def test_adding_an_item_updates_the_count_and_the_option_box_returns_focus(page)
     assert page.evaluate("document.activeElement.tagName") == "SELECT"
     page.keyboard.press("Escape")
     until(page, "document.activeElement.id === 'add'")
+
+
+def test_a_link_to_a_place_on_this_page_closes_the_drawer(page):
+    page.set_viewport_size({"width": 375, "height": 800})
+    page.click("#open")
+    page.click("#away")
+    assert page.evaluate("document.querySelector('#gt-drawer').open")
+    page.click("#inside")
+    until(page, "!document.querySelector('#gt-drawer').open")

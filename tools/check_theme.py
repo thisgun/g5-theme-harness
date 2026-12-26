@@ -3,6 +3,7 @@
     python tools/check_theme.py <그누보드5 설치 폴더> <테마 폴더 이름> [--php <php 실행 파일>]
 
 - 코어가 기대하는 자리(훅, 전역 변수, 마지막 처리)가 남아 있는지
+- 관리자 테마 목록이 읽는 readme.txt 와 대표 그림
 - 라이선스 줄, 로컬 주소, 명조 글꼴, 직접 접근 막기
 - 복제한 뒤에 그누보드5 의 원본 테마가 바뀌었는지(보안 수정이 새 테마에는 저절로 오지 않는다)
 
@@ -25,6 +26,7 @@ from console import use_utf8
 ERROR, WARN = "오류", "주의"
 
 # 파일마다 꼭 남아 있어야 하는 것: (찾을 글, 없으면 무엇이 안 되는지)
+LOGIN_PARTS = {"head.sub.php": "inc/login.head.php", "tail.sub.php": "inc/login.tail.php"}
 REQUIRED = {
     "head.sub.php": [
         ('name="viewport"', "휴대폰에서 PC 화면이 축소되어 나옵니다"),
@@ -51,6 +53,9 @@ REQUIRED = {
     "head.php": [('id="container"', "코어가 본문을 찾는 이름이 없습니다")],
     "shop/shop.head.php": [('id="container"', "코어가 본문을 찾는 이름이 없습니다")],
 }
+# 코어(adm/admin.lib.php 의 get_theme_info)가 readme.txt 의 첫 줄부터 이 차례로 읽는다
+README_LINES = ["Theme Name", "Theme URI", "Maker", "Maker URI", "Version", "Detail", "License", "License URI"]
+PNG = b"\x89PNG\r\n\x1a\n"
 LOCAL_ADDRESS = re.compile(r"https?://(?:localhost|127\.|192\.168\.|10\.\d)[^\s\"'<>]*", re.I)
 SERIF = re.compile(r"font-family\s*:[^;}]*(?:(?<![\w-])serif|batang|바탕|myeongjo|명조|georgia|times)", re.I)
 GUARD = re.compile(r"defined\(\s*['\"]_GNUBOARD_['\"]\s*\)|include_once\(\s*['\"][./]*_?common\.php")
@@ -75,6 +80,10 @@ def check_required(theme: Path) -> list[Finding]:
             continue
         text = read_text(theme / path)
         found += [Finding(ERROR, "missing-hook", path, f"{needle} 이(가) 없습니다. {why}") for needle, why in rules if needle not in text]
+    for path, part in LOGIN_PARTS.items():
+        # 로그인 틀이 없는 옛 테마는 빼고, 새 틀의 파일만 옮기고 부르는 줄을 빠뜨린 테마를 잡는다
+        if (theme / part).is_file() and (theme / path).is_file() and part not in read_text(theme / path):
+            found.append(Finding(ERROR, "missing-hook", path, f"{part} 을(를) 부르지 않습니다. 로그인 화면에 머리와 꼬리가 나오지 않습니다"))
     return found
 
 
@@ -90,6 +99,19 @@ def check_license(theme: Path) -> list[Finding]:
     if "LESSER GENERAL PUBLIC LICENSE" not in text:
         return [Finding(ERROR, "license", "readme.txt", "기본 테마에서 온 파일이 있으므로 LGPL 2.1 표시를 남겨야 합니다")]
     return []
+
+
+def check_admin_list(theme: Path) -> list[Finding]:
+    """관리자 「테마설정」 목록이 읽는 이름과 대표 그림."""
+    found = []
+    lines = read_text(theme / "readme.txt").splitlines() if (theme / "readme.txt").is_file() else []
+    padded = lines + [""] * len(README_LINES)
+    if bad := [key for key, line in zip(README_LINES, padded) if not re.match(rf"{key}:.+", line.strip(), re.I)]:
+        found.append(Finding(ERROR, "readme", "readme.txt", f"관리자 테마설정에 PHP 경고가 뜹니다. 값이 비었거나 차례가 다른 줄: {', '.join(bad)}. 주소가 없으면 0, 만든 이가 없으면 - 를 적으세요"))
+    picture = theme / "screenshot.png"
+    if not picture.is_file() or not picture.read_bytes().startswith(PNG):
+        found.append(Finding(WARN, "screenshot", "screenshot.png", "관리자 테마설정에 대표 그림이 나오지 않습니다. 다 만든 뒤 tools/theme_image.py 로 찍으세요"))
+    return found
 
 
 def check_text(theme: Path) -> list[Finding]:
@@ -140,7 +162,7 @@ def check(install: Path, theme_id: str, php: str | None = None) -> list[Finding]
     theme = install / "theme" / theme_id
     if not theme.is_dir():
         return [Finding(ERROR, "missing-theme", theme_id, "테마 폴더가 없습니다")]
-    found = check_required(theme) + check_config(theme) + check_license(theme) + check_text(theme) + check_origin(install, theme)
+    found = check_required(theme) + check_config(theme) + check_license(theme) + check_admin_list(theme) + check_text(theme) + check_origin(install, theme)
     return found + (check_php(theme, php) if php else [])
 
 

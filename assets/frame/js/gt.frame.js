@@ -99,7 +99,8 @@
         var outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
         // 키보드로 누른 단추는 좌표가 0 이라 바깥으로 보이므로, 창 자신을 눌렀을 때만 본다
         if (event.target === dialog && outside) dialog.close();
-        if (event.target.closest('[data-gt-close]')) dialog.close();
+        // 이 화면 안으로 가는 링크(#구역)는 화면이 바뀌지 않으니 창을 닫아야 간 곳이 보인다
+        if (event.target.closest('[data-gt-close], a[href*="#"]')) dialog.close();
       });
     });
   }

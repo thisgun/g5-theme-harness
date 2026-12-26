@@ -35,6 +35,7 @@ COLORS = {
     "var(--gt-accent-strong)": ["#1471f6", "#2172f8", "#1c70e9", "#2375eb", "#2176f1", "#253dbe", "#4158d1", "#558ab7"],
     "var(--gt-accent-soft)": ["#edf3fc", "#eff5ff", "#e2eaf6", "#d6e9ff", "#bed4f4", "#9ed4ff"],
 }
+NO_LINK = "0"
 STYLE_ORDER = 100  # 스킨의 스타일(0~20)보다 뒤에 온다
 
 
@@ -78,7 +79,16 @@ def patch_head_sub(text: str) -> str:
     lines += [f"add_stylesheet('<link rel=\"stylesheet\" href=\"'.G5_THEME_CSS_URL.'/{name}\">', {STYLE_ORDER});" for name in STYLES]
     lines += [f"add_javascript('<script src=\"'.G5_THEME_JS_URL.'/{name}\" defer></script>', {STYLE_ORDER});" for name in SCRIPTS]
     anchor = "if(!defined('G5_IS_ADMIN'))\n    echo $config['cf_add_script'];"
-    return replace_once(text, anchor, "\n".join(lines) + "\n\n" + anchor, "head.sub.php 의 cf_add_script")
+    text = replace_once(text, anchor, "\n".join(lines) + "\n\n" + anchor, "head.sub.php 의 cf_add_script").rstrip()
+    # 원본은 PHP 를 닫지 않고 끝난다. 닫고 끝나는 판에서는 다시 연다
+    opening = "" if text.rfind("<?php") > text.rfind("?>") else "<?php "
+    return text + f"\n{opening}include G5_THEME_PATH.'/inc/login.head.php'; // 로그인과 비밀번호 확인 화면의 머리\n"
+
+
+def patch_tail_sub(text: str) -> str:
+    """로그인 화면을 닫는 자리. 코어의 마지막 신호보다 앞이다."""
+    event = "run_event('tail_sub');"
+    return replace_once(text, event, "include G5_THEME_PATH.'/inc/login.tail.php'; " + event, "tail.sub.php 의 tail_sub")
 
 
 def recolor(css: str) -> str:
@@ -89,11 +99,14 @@ def recolor(css: str) -> str:
 
 
 def patch_readme(text: str, name: str, maker: str) -> str:
-    """관리자 테마 목록에 나오는 이름. 라이선스 줄은 원본(LGPL 2.1) 그대로 둔다."""
-    fields = {"Theme Name": name, "Theme URI": "", "Maker": maker, "Maker URI": "", "Version": "1.0.0",
+    """관리자 테마 목록에 나오는 이름. 라이선스 줄은 원본(LGPL 2.1) 그대로 둔다.
+
+    코어는 여덟 줄에 모두 값이 있다고 믿고 읽어, 빈 줄이 하나라도 있으면 관리자 화면에 PHP 경고를 낸다.
+    주소 자리의 0 은 PHP 에서 거짓이라 「링크 없음」이 된다."""
+    fields = {"Theme Name": name, "Theme URI": NO_LINK, "Maker": maker.strip() or "-", "Maker URI": NO_LINK, "Version": "1.0.0",
               "Detail": "그누보드5 기본 테마(베이직)를 바탕으로 만든 반응형 테마입니다."}
     for key, value in fields.items():
-        text, count = re.subn(rf"^{key}:.*$", lambda _: f"{key}: {value}".rstrip(), text, count=1, flags=re.M)
+        text, count = re.subn(rf"^{key}:.*$", lambda _: f"{key}: {value}", text, count=1, flags=re.M)
         if count != 1:
             raise CloneError(f"원본 readme.txt 에 {key} 줄이 없습니다")
     if "LESSER GENERAL PUBLIC LICENSE" not in text:
@@ -101,7 +114,7 @@ def patch_readme(text: str, name: str, maker: str) -> str:
     return text
 
 
-PATCHES = {"theme.config.php": patch_config, "head.sub.php": patch_head_sub}
+PATCHES = {"theme.config.php": patch_config, "head.sub.php": patch_head_sub, "tail.sub.php": patch_tail_sub}
 
 
 def source_files(source: Path) -> list[str]:

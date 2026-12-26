@@ -268,6 +268,29 @@ function gt_fill_words($html)
     return str_ireplace(array_keys($words), array_values($words), $html);
 }
 
+/** 글도 사진도 지도·동영상도 없는 HTML 인가 */
+function gt_is_blank($html)
+{
+    $text = html_entity_decode(strip_tags($html, '<img><iframe><video><audio><embed><object>'), ENT_QUOTES, 'UTF-8');
+    return preg_match('/^[\s\x{00a0}]*$/u', $text) === 1;
+}
+
+/**
+ * 내용관리의 문서. 없거나 비었으면 미리보기에서만 테마의 sample/아이디.html 을 대신 읽는다.
+ * 실제 사이트에서는 예시 글을 읽지 않으므로 손님에게 나가지 않는다.
+ */
+function gt_content($co_id)
+{
+    $co = get_content_db($co_id);
+    if (!empty($co['co_id']) && !gt_is_blank($co['co_content'])) return $co;
+
+    $file = G5_THEME_PATH.'/sample/'.preg_replace('/[^a-z0-9_]/', '', $co_id).'.html';
+    if (!gt_is_preview() || !is_file($file)) return array();
+    $html = str_replace('{sample}', G5_THEME_URL.'/sample', file_get_contents($file));
+    return array('co_id' => $co_id, 'co_html' => 1, 'co_content' => $html,
+        'co_subject' => preg_match('/<!--\s*문서 제목:\s*(.+?)\s*-->/u', $html, $found) ? $found[1] : $co_id);
+}
+
 /**
  * 관리자 「내용관리」의 문서를 홈의 구역으로 쓴다. 문서가 없거나 비었으면 null.
  * title 은 본문의 첫 제목(h1~h6), kicker 는 문서 제목, image 는 「상단 이미지」다. 본문에 제목이 없으면 문서 제목이 title 이 된다.
@@ -275,8 +298,8 @@ function gt_fill_words($html)
  */
 function gt_page_section($co_id)
 {
-    $co = get_content_db($co_id);
-    if (empty($co['co_id']) || trim(strip_tags($co['co_content'])) === '') return null;
+    $co = gt_content($co_id);
+    if (!$co) return null;
 
     $html = gt_fill_words(conv_content($co['co_content'], $co['co_html'], 1));
     $kicker = $co['co_subject'];

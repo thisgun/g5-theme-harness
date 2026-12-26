@@ -359,3 +359,49 @@ def test_the_report_survives_a_korean_windows_pipe(monkeypatch):
     assert main(["http://site.test", "--theme", "mine"]) == 1
     pipe.flush()
     assert "— 넘칩니다" in pipe.buffer.getvalue().decode("utf-8")
+
+
+def serve(page, pages):
+    """주소마다 정해 둔 HTML 을 돌려주는 사이트. 없는 주소는 404 다. 연 주소의 목록을 낸다."""
+    opened = []
+
+    def answer(route):
+        path = route.request.url.removeprefix("http://site.test")
+        opened.append(path)
+        body = pages.get(path)
+        route.fulfill(status=200 if body is not None else 404, content_type="text/html; charset=utf-8", body=body or "")
+
+    page.route("http://site.test/**", answer)
+    return opened
+
+
+REGISTER_PAGE = """<form id="fregister" method="POST" action="/bbs/register_form.php" onsubmit="return this.agree.checked && this.agree2.checked">
+  <input type="checkbox" name="agree" value="1" style="display: none"><input type="checkbox" name="agree2" value="1" style="display: none"><button type="submit">가입</button></form>"""
+
+
+def test_sees_the_sign_up_form_that_comes_after_the_terms(browser):
+    page = browser.new_page()
+    serve(page, {"/bbs/register.php": REGISTER_PAGE, "/bbs/register_form.php": '<form id="fregisterform"><input style="width: 900px"></form>'})
+
+    found, _ = check_site.visit(page, "http://site.test/", "/bbs/register.php", "mine", None)
+    assert {f.page.partition(" @")[0] for f in found if f.code == "overflow"} == {"/bbs/register.php (동의한 뒤)"}
+    page.close()
+
+
+def test_a_shop_that_is_not_used_is_not_visited(browser):
+    page = browser.new_page()
+    links = '<a href="/shop/item.php?it_id=1">상품</a><a href="/bbs/board.php?bo_table=free">자유</a>'
+    pages = {"/": links, "/bbs/board.php?bo_table=free": '<main id="container"><a href="/bbs/write.php?bo_table=free">글쓰기</a></main>', "/bbs/write.php?bo_table=free": "글쓰기", "/shop/item.php?it_id=1": "상품", "/shop/": "쇼핑몰"}
+    opened = serve(page, pages)
+
+    _, seen, _, _ = check_site.look_around(page, "http://site.test/", "mine", [], None, only=False, shop=False)
+    assert seen == ["/", "/bbs/board.php?bo_table=free", "/bbs/write.php?bo_table=free"]
+    assert not any(path.startswith("/shop/") for path in opened)
+    page.close()
+
+
+def test_the_find_account_boxes_fit_a_phone(browser):
+    original = "#find_info .new_win_con {float: left; width: 460px; padding: 40px 100px}"
+    html = '<div style="padding: 0 16px"><div id="find_info" class="new_win"><div class="new_win_con"><h3>이메일로 찾기</h3></div><div class="new_win_con"><h3>본인인증으로 찾기</h3></div></div></div>'
+
+    assert measure(browser, framed(html, original))["overflow"] <= 1

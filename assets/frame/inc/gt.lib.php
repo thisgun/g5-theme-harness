@@ -26,7 +26,15 @@ function gt_page_title()
 
 function gt_uses_shop()
 {
-    return defined('G5_USE_SHOP') && G5_USE_SHOP;
+    global $gt_config;
+
+    return defined('G5_USE_SHOP') && G5_USE_SHOP && (!isset($gt_config['use_shop']) || $gt_config['use_shop']);
+}
+
+/** tools/preview.py 가 띄운 미리보기인가. 실제 사이트에서는 늘 false 다. */
+function gt_is_preview()
+{
+    return PHP_SAPI === 'cli-server' && getenv('G5_PREVIEW_THEME') !== false;
 }
 
 /** 지금 화면이 쇼핑몰 쪽인가. 커뮤니티를 끈 사이트는 게시판도 쇼핑몰 머리를 쓴다. */
@@ -159,15 +167,54 @@ function gt_company()
     return array_filter(array_map('trim', $company), 'strlen');
 }
 
-/** 꼬리에 새 글을 보여 줄 게시판. 지금 보는 사람이 읽을 수 없거나 없는 게시판이면 빈 글자다. */
-function gt_news_board()
+/** 대표 전화. 적지 않았으면 빈 글자다. */
+function gt_phone()
 {
-    global $gt_config, $member;
+    $company = gt_company();
+    return isset($company['전화']) ? $company['전화'] : '';
+}
 
-    $table = preg_replace('/[^a-z0-9_]/i', '', isset($gt_config['news_board']) ? $gt_config['news_board'] : '');
+function gt_phone_url()
+{
+    return 'tel:'.preg_replace('/[^0-9+]/', '', gt_phone());
+}
+
+/** 사이트에서 가장 바라는 행동(gt.config.php 의 action). 이름이 없으면 null. */
+function gt_action()
+{
+    global $gt_config;
+
+    if (empty($gt_config['action']['name'])) return null;
+    $url = !empty($gt_config['action']['url']) ? $gt_config['action']['url'] : G5_BBS_URL.'/qalist.php';
+    return array('name' => $gt_config['action']['name'], 'url' => $url[0] === '#' ? G5_URL.'/'.$url : $url);
+}
+
+/** 입력하는 화면인가. 아래에 붙는 단추가 칸을 가리므로 여기서는 내지 않는다. */
+function gt_is_form_page()
+{
+    return in_array(basename($_SERVER['SCRIPT_NAME']), array('write.php', 'qawrite.php', 'login.php', 'password.php', 'password_lost.php', 'member_confirm.php', 'register.php', 'register_form.php'), true);
+}
+
+/** 내용관리에 있는 문서의 링크. 없으면 null. */
+function gt_page_link($co_id)
+{
+    $co = get_content_db($co_id);
+    return empty($co['co_id']) ? null : array('name' => $co['co_subject'], 'url' => get_pretty_url('content', $co_id));
+}
+
+/** 새 글을 보여 줄 게시판($key 는 gt.config.php 의 이름). 지금 보는 사람이 읽을 수 없거나 없는 게시판이면 빈 글자다. */
+function gt_news_board($key = 'news_board')
+{
+    global $gt_config, $member, $is_admin;
+
+    $table = preg_replace('/[^a-z0-9_]/i', '', isset($gt_config[$key]) ? $gt_config[$key] : '');
     if ($table === '' || !function_exists('latest')) return '';
     $board = get_board_db($table, true);
-    return !empty($board['bo_table']) && $board['bo_list_level'] <= $member['mb_level'] ? $table : '';
+    if (empty($board['bo_table']) || $board['bo_list_level'] > $member['mb_level']) return '';
+    if ($is_admin) return $table;
+    // 본인확인이나 그룹 접근 권한이 있어야 보는 게시판의 제목과 사진을 첫 화면에 내지 않는다
+    $group = get_group($board['gr_id'], true);
+    return $board['bo_use_cert'] === '' && empty($group['gr_use_access']) ? $table : '';
 }
 
 function gt_link($item, $class = '')
@@ -202,6 +249,7 @@ function gt_icon($name)
         'cart'   => '<path d="M6 8h12l1 13H5L6 8z"/><path d="M9 8V6.5a3 3 0 016 0V8"/>',
         'heart'  => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0112 7.4a4.2 4.2 0 017.5 2.4C19.5 15.4 12 20 12 20z"/>',
         'percent' => '<circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/><path d="M18.5 5.5l-13 13"/>',
+        'phone'  => '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',
         'plus'   => '<path d="M12 5v14M5 12h14"/>',
         'up'     => '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
         'prev'   => '<path d="M15 5l-7 7 7 7"/>',

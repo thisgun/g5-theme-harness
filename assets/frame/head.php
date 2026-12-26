@@ -1,7 +1,9 @@
 <?php
 if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
 
-if (G5_COMMUNITY_USE === false) {
+include_once(G5_THEME_PATH.'/inc/gt.lib.php');
+
+if (G5_COMMUNITY_USE === false && gt_uses_shop()) {
     define('G5_IS_COMMUNITY_PAGE', true);
     include_once(G5_THEME_SHOP_PATH.'/shop.head.php');
     return;
@@ -17,7 +19,8 @@ include_once(G5_LIB_PATH.'/popular.lib.php');
 include_once(G5_THEME_PATH.'/inc/header.php');
 ?>
 <main id="container" class="gt-main <?php echo defined('_INDEX_') ? 'gt-main--home' : 'gt-main--page'; ?>" tabindex="-1">
-    <?php if (defined('_INDEX_')) { ?>
+    <?php if (defined('GT_HERO')) { // 첫 화면의 큰 글이 h1 이다 ?>
+    <?php } elseif (defined('_INDEX_')) { ?>
     <h1 class="gt-sr"><?php echo get_text($config['cf_title']); ?></h1>
     <?php } elseif (empty($co['co_id'])) { // 내용관리 문서는 스킨이 제목을 낸다 ?>
     <h1 id="container_title" class="gt-title"><?php echo gt_page_title(); ?></h1>

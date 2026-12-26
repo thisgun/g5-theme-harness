@@ -18,6 +18,9 @@
   --gt-fill: var(--gt-ink); /* 채운 단추와 켜진 표시. 시안의 단추가 글자색과 다르면 여기서 바꾼다 */
   --gt-fill-hover: var(--gt-brand);
   --gt-on-fill: var(--gt-surface);
+  --gt-cta: var(--gt-fill); /* 예약, 상담 신청처럼 가장 바라는 행동의 단추(gt.config.php 의 action). 한 가지 일에만 쓴다 */
+  --gt-cta-hover: var(--gt-fill-hover);
+  --gt-on-cta: var(--gt-on-fill);
   --gt-sale: #c8371b;
   --gt-star: #c98a1e;
 

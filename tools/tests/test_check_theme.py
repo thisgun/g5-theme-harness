@@ -5,14 +5,17 @@ from clone_theme import clone
 
 @pytest.fixture
 def theme(install):
-    return clone(install, "my-theme", "내 테마", "")
+    """다 만들어 대표 그림까지 찍은 테마"""
+    made = clone(install, "my-theme", "내 테마", "")
+    (made / "screenshot.png").write_bytes(b"\x89PNG\r\n\x1a\n....")
+    return made
 
 
 def codes(install, level=None):
     return {(f.code, f.path) for f in check(install, "my-theme") if level in (None, f.level)}
 
 
-def test_a_fresh_clone_is_clean(install, theme):
+def test_a_finished_clone_is_clean(install, theme):
     assert check(install, "my-theme") == []
     assert main([str(install), "my-theme"]) == 0
 
@@ -38,6 +41,15 @@ def test_reports_a_removed_core_hook(install, theme, path, old):
     assert main([str(install), "my-theme"]) == 1
 
 
+@pytest.mark.parametrize("path, part", [("head.sub.php", "inc/login.head.php"), ("tail.sub.php", "inc/login.tail.php")])
+def test_reports_login_parts_that_nobody_calls(install, theme, path, part):
+    edit(theme / path, part, "x")
+    assert ("missing-hook", path) in codes(install, ERROR)
+
+    (theme / part).unlink()  # 이 틀이 생기기 전에 만든 테마
+    assert ("missing-hook", path) not in codes(install, ERROR)
+
+
 def test_reports_a_theme_that_would_look_for_mobile_screens(install, theme):
     edit(theme / "theme.config.php", "'pc'", "''")
 
@@ -48,6 +60,21 @@ def test_reports_a_missing_license(install, theme):
     edit(theme / "readme.txt", "LESSER GENERAL PUBLIC LICENSE", "내 마음대로")
 
     assert ("license", "readme.txt") in codes(install, ERROR)
+
+
+@pytest.mark.parametrize("old, new", [("Maker: -", "Maker:"), ("Theme URI: 0\n", ""), ("Version: 1.0.0", "버전: 1.0.0")])
+def test_reports_a_readme_the_admin_theme_list_cannot_read(install, theme, old, new):
+    edit(theme / "readme.txt", old, new)
+
+    assert ("readme", "readme.txt") in codes(install, ERROR)
+
+
+def test_wants_a_real_png_for_the_admin_theme_list(install, theme):
+    (theme / "screenshot.png").write_bytes(b"\xff\xd8\xff\xe0 jpg")
+    assert codes(install) == {("screenshot", "screenshot.png")}
+
+    (theme / "screenshot.png").unlink()
+    assert codes(install, WARN) == {("screenshot", "screenshot.png")}
 
 
 def test_reports_local_addresses_serif_and_open_files(install, theme):
