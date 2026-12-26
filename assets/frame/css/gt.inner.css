@@ -255,7 +255,7 @@
 /* 옵션이 있는 상품의 「장바구니」: 고르는 창이 카드를 덮는다. 리스트형은 줄이 낮아 오른쪽에 두고 필요한 만큼 늘린다 */
 #container .sct_cartop { z-index: 5; }
 #container .sct_10 .sct_cartop_wr { overflow-y: auto; }
-#container .sct_40 .sct_cartop { display: flex; inset: 0 0 auto auto; width: min(420px, 100%); height: auto; min-height: 100%; }
+#container .sct_40 .sct_cartop { position: absolute; display: flex; inset: 0 0 auto auto; width: min(420px, 100%); height: auto; min-height: 100%; }
 #container .sct_40 .sct_cartop_wr { position: static; width: 100%; height: auto; min-height: 100%; }
 
 /* 상세의 찜 개수: 하트 위에 겹쳐 둔 숫자를 옆으로 */
@@ -311,6 +311,12 @@
 #container #bo_gall .empty_list { grid-column: 1 / -1; }
 @media (min-width: 768px) { #container #bo_gall #gall_ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 20px; } }
 @media (min-width: 1024px) { #container #bo_gall #gall_ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 44px 24px; } }
+
+/* 가입의 동의 표: 세 칸이라 좁은 화면에서 글이 세로로 눌린다. 둘레의 여백을 줄여 칸을 넓힌다 */
+@media (max-width: 767px) {
+  #container #fregister_private > div { padding: 12px; }
+  #container #fregister_private :is(th, td) { padding: 8px; word-break: keep-all; }
+}
 
 /* 주문서: 이름표가 낱말 중간에서 끊기지 않게 한다 */
 #container #sod_frm :is(.tbl_frm01 :is(th, td), .pay_tbl :is(th, td)) { word-break: keep-all; }

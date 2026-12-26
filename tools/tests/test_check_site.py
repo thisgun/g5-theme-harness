@@ -280,6 +280,42 @@ def test_a_button_under_the_pointer_keeps_its_letters_apart_from_its_ground(brow
     assert (ground, letters, fill) == ("rgb(27, 28, 30)", "rgb(255, 255, 255)", "#1b1c1e")
 
 
+def framed(html, original):
+    """원본 스킨의 스타일 뒤에 틀의 스타일을 얹은 화면"""
+    styles = "".join((FRAME / f"css/{name}.css").read_text(encoding="utf-8") for name in ("gt.tokens", "gt.inner", "gt.tone"))
+    styles = styles.replace("--gt-surface: #ffffff", "--gt-surface: #f6f3ec").replace("--gt-raised: var(--gt-surface)", "--gt-raised: #fbf9f4")
+    return f'<style>* {{box-sizing: border-box}} body {{margin: 0}} {original}{styles}</style><main id="container">{html}</main>'
+
+
+def test_the_consent_table_is_readable_on_a_phone(browser):
+    original = ".fregister_terms {border: 1px solid} .fregister_terms div {padding: 20px} .fregister_terms table {width: 100%; border-collapse: collapse; font-size: 14px} .fregister_terms :is(th, td) {width: 33.33%; padding: 10px; border: 1px solid}"
+    html = """<div style="padding: 0 20px"><section id="fregister_private" class="fregister_terms"><div><table><tr><td>이용자 식별 및 본인여부 확인</td><td>아이디, 이름, 비밀번호</td><td>회원 탈퇴 시까지</td></tr>
+        <tr><td>고객서비스 이용에 관한 통지,<br>CS대응을 위한 이용자 식별</td><td>연락처 (이메일, 휴대전화번호)</td><td>회원 탈퇴 시까지</td></tr></table></div></section></div>"""
+
+    assert measure(browser, framed(html, original))["squeezed"] == []
+
+
+def test_the_search_results_do_not_keep_the_white_ground(browser):
+    original = ".sch_res_list li {background: #fff; border-bottom: 1px solid #ececec}"
+    html = '<section class="sch_res_list"><div class="search_board_result"><ul><li><p>찾은 글의 본문</p></li></ul></div></section>'
+
+    assert measure(browser, framed(html, original))["offTone"] == []
+
+
+@pytest.mark.parametrize("width, expected", [(375, 375), (1280, 420)])
+def test_the_option_window_of_the_list_view_lies_over_the_row(browser, width, expected):
+    original = ".sct_40 {margin: 0; padding: 0} .sct_40 .sct_li {position: relative; list-style: none} .sct_40 .sct_img {float: left} .sct_cartop_wr {position: absolute; top: 0; left: 0; width: 100%; height: 100%}"
+    html = """<ul class="sct_40"><li class="sct_li"><div class="sct_img"><a><img width="112" height="112"></a><div class="cart-layer sct_cartop"><div class="sct_cartop_wr">
+        <form><select><option>색상</option></select><button>담기</button></form></div></div></div><div class="sct_ct_wrap">상품 이름</div></li></ul>"""
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.set_content(framed(html, original))
+    row, window = (page.locator(selector).bounding_box() for selector in (".sct_li", ".sct_cartop_wr"))
+    page.close()
+
+    assert round(window["width"]) == expected
+    assert (round(window["y"]), round(window["x"] + window["width"])) == (round(row["y"]), round(row["x"] + row["width"]))
+
+
 def test_opens_the_list_view_and_every_tab(browser):
     page = browser.new_page()
     page.set_content("""<main id="container"><ul id="sct_lst"><li><button class="sct_lst_list" onclick="document.title += 'L'">리스트</button></li><li><button class="sct_lst_gallery" onclick="document.title += 'G'">격자</button></li></ul></main>""")
