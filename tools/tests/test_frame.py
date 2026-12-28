@@ -84,7 +84,7 @@ def test_header_is_clear_over_the_picture_and_solid_after_scrolling(page):
     assert style(page, "#find", "color") == INK  # 검색 상자는 늘 밝은 바탕이다
     page.hover("#more")
     until_style(page, "#more", "backgroundColor", "rgb(233, 201, 160)")  # 올린 단추도 어두운 배너의 색을 쓴다
-    assert style(page, "#more", "color") == "rgb(34, 34, 34)"
+    until_style(page, "#more", "color", "rgb(34, 34, 34)")  # 글자색도 바탕처럼 서서히 바뀐다
     assert not page.is_visible(".gt-up")
 
     scroll(page, 500)
