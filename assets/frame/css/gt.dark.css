@@ -17,3 +17,6 @@
 /* 강조색이 밝아지므로 그 위의 흰 체크 표시를 어둡게 그린다. 켜지 않은 칸의 흰 바탕도 걷어 낸다 */
 :root[data-theme="dark"] :is(.chk_box, .fregister_agree, .member_cert_refresh_agree) input[type="checkbox"] + label span { background-color: var(--gt-raised); }
 :root[data-theme="dark"] :is(.chk_box, .fregister_agree, .member_cert_refresh_agree) input[type="checkbox"]:checked + label span { background-color: var(--gt-accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='9' fill='none' stroke='%23111412' stroke-width='2'%3E%3Cpath d='M1 4.5l3.5 3.5L11 1'/%3E%3C/svg%3E"); }
+
+/* 간편결제 로고는 흰 바탕에 맞춰 그린 그림이라 칸을 밝게 둔다. 글자로 된 결제수단은 화면을 따른다 */
+:root[data-theme="dark"] #container :is(#sod_frm_paysel, #m_sod_frm_paysel) .lb_icon:not(.bank_icon, .vbank_icon, .iche_icon, .hp_icon, .card_icon) { background-color: #f4f5f4; color: #1b1d1c; }

@@ -62,7 +62,7 @@ img { max-width: 100%; }
 .gt-mode .gt-icon + .gt-icon, [data-theme="dark"] .gt-mode .gt-icon { display: none; }
 [data-theme="dark"] .gt-mode .gt-icon + .gt-icon { display: block; }
 .gt-mode--bar { margin: 0; }
-@media (max-width: 1023px) { .gt-mode--bar { display: none; } }
+@media (max-width: 1023px) { .gt-header .gt-mode--bar { display: none; } } /* 뒤에 오는 .gt-header__btn 의 display 를 이긴다 */
 
 /* 머리 */
 .gt-header { position: sticky; top: 0; z-index: 100; height: var(--gt-header-h); background: color-mix(in srgb, var(--gt-surface) 96%, transparent); color: var(--gt-ink); border-bottom: 1px solid var(--gt-line); transition: background-color 240ms, border-color 240ms, box-shadow 240ms; }

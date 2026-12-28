@@ -332,3 +332,12 @@ def test_the_page_title_is_the_name_of_the_place(render, g5, expected):
     (render.folder / "shop/title.php").write_text(TITLE, encoding="utf-8")
 
     assert render("title.php", config={"g5": json.dumps(g5)}) == expected
+
+
+def test_items_can_be_picked_without_a_type(render):
+    """분류나 조건만으로 고르는 구역. 상품 유형은 1~5 뿐이라 0 을 물으면 질의가 깨진다"""
+    (render.folder / "shop/pick.php").write_text("<?php include './_common.php'; include '../inc/gt.lib.php'; include '../inc/gt.home.php'; echo gt_item_cards(array('category' => '10'));", encoding="utf-8")
+    html = render("pick.php", items=[item(1, 1), item(2, 3), item(3, 1, ca_id="2010")])
+
+    assert ("상품 1" in html, "상품 2" in html, "상품 3" in html) == (True, True, False)
+    assert "it_type0" not in " ".join(render.queries())

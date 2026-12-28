@@ -269,14 +269,14 @@ def item_to_buy(browser_page, base: str, items: list[str]) -> str | None:
 
 
 def next_pages(browser_page, base: str, hrefs: list[str], peeked: dict, shop: bool = True) -> list[str]:
-    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리 게시판과 손님이 쓸 수 있는 글쓰기를 더한다."""
+    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리와 글 목록 게시판, 손님이 쓸 수 있는 글쓰기를 더한다."""
     posts = matching(hrefs, base, POST)
     readable = first_with(browser_page, base, posts, "#bo_v", peeked)
     boards = matching(hrefs, base, BOARD)
-    gallery = first_with(browser_page, base, boards, "#bo_gall", peeked)
+    gallery, plain = (first_with(browser_page, base, boards, wanted, peeked) for wanted in ("#bo_gall", "#bo_list"))
     writable = first_with(browser_page, base, boards, "#container a[href*='/write.php?bo_table=']", peeked)
     found = [path for path in discover(hrefs, base) if shop or not re.search(SHOP, path)]
-    return [readable if readable and path == posts[0] else path for path in found] + [path for path in (gallery, writable and writable.replace("board.php", "write.php")) if path]
+    return [readable if readable and path == posts[0] else path for path in found] + [path for path in (gallery, plain, writable and writable.replace("board.php", "write.php")) if path]
 
 
 def add_to_cart(browser_page, base: str, item: str, messages: list[str]) -> str | None:

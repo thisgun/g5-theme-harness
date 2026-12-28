@@ -411,3 +411,39 @@ def test_what_a_closed_answer_holds_is_not_on_the_screen(browser):
     answer = '<details style="border: 1px solid #000" {}><summary>질문</summary><div style="height: 10px"><p>첫째 줄<br>둘째 줄<br>셋째 줄</p></div></details><p>다음 글</p>'
 
     assert measure(browser, answer.format(""))["spill"] == [] and measure(browser, answer.format("open"))["spill"] != []
+
+
+def test_one_line_lies_between_an_item_and_its_related_items(browser):
+    original = "#sit_ov_from {border-bottom: 1px solid #ddd} #sit_siblings {border-top: 1px solid #ddd} #sit_rel {border-top: 1px solid #ddd}"
+    page = browser.new_page()
+    page.set_content(framed('<div id="sit_ov_from"><div id="sit_siblings"><a>이전상품</a></div></div><section id="sit_rel"><h2>관련상품</h2></section>', original))
+    lines = page.evaluate("['#sit_ov_from', '#sit_siblings', '#sit_rel'].map(s => getComputedStyle(document.querySelector(s))).reduce((n, c) => n + parseFloat(c.borderTopWidth) + parseFloat(c.borderBottomWidth), 0)")
+    page.close()
+
+    assert lines == 1
+
+
+def test_payment_logos_keep_a_light_ground_on_a_dark_page(browser):
+    """로고는 흰 바탕에 맞춰 그린 그림이라 어두운 칸에서는 보이지 않는다. 글자로 된 결제수단은 화면을 따른다"""
+    dark = (FRAME / "css/gt.dark.css").read_text(encoding="utf-8")
+    html = '<div id="sod_frm"><div id="sod_frm_paysel"><label class="lb_icon bank_icon">무통장입금</label><label class="lb_icon some_pay">간편결제</label></div></div>'
+    page = browser.new_page()
+    page.set_content(framed(html, "#sod_frm_paysel .lb_icon {background: #fff}") + f"<style>{dark}</style>")
+    page.evaluate("document.documentElement.dataset.theme = 'dark'")
+    bank, logo = page.evaluate("[...document.querySelectorAll('.lb_icon')].map(e => Math.min(...getComputedStyle(e).backgroundColor.match(/[\\d.]+/g).slice(0, 3).map(Number)))")
+    page.close()
+
+    assert logo > 230
+    assert bank < 80
+
+
+def test_sees_a_plain_board_as_well_as_a_picture_board(browser):
+    page = browser.new_page()
+    boards = {"gallery": '<ul id="bo_gall"></ul>', "free": '<div id="bo_list"></div>'}
+    pages = {f"/bbs/board.php?bo_table={name}": f'<main id="container">{body}</main>' for name, body in boards.items()}
+    serve(page, {"/": "".join(f'<a href="{path}">게시판</a>' for path in pages), **pages})
+
+    _, seen, _, _ = check_site.look_around(page, "http://site.test/", "mine", [], None, only=False, shop=False)
+    page.close()
+
+    assert seen == ["/", *pages]

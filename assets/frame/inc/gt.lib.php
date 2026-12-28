@@ -62,11 +62,18 @@ function gt_services()
     return $services;
 }
 
-/** 커뮤니티 화면에 오른쪽 칸을 낼까. 입력하는 화면은 넓게 쓴다. */
+/** 화면 폭을 다 쓰는 구역인가. 모양의 이름이 wide_ 로 시작한다. */
+function gt_is_wide_shape($shape)
+{
+    return strpos($shape, 'wide_') === 0;
+}
+
+/** 커뮤니티 화면에 오른쪽 칸을 낼까. 입력하는 화면과, 폭을 다 쓰는 구역이 있는 첫 화면에는 내지 않는다. */
 function gt_has_aside()
 {
     global $gt_config;
 
+    if (defined('_INDEX_') && !empty($gt_config['feed']) && array_filter($gt_config['feed'], 'gt_is_wide_shape')) return false;
     return !empty($gt_config['aside']) && !gt_is_shop_page() && !gt_is_form_page();
 }
 

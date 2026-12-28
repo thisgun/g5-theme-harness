@@ -40,6 +40,7 @@ $gt_config = array(
 
     // 커뮤니티 홈의 구역과 순서: '게시판 아이디' => '모양'. 비우면 게시판마다 최신 글을 낸다.
     // 모양: list 최신 글, photo 사진 격자, best 많이 본 글, faq 자주 묻는 질문, items 쇼핑몰 새 상품. 모양 이름은 inc/feed/ 의 파일 이름이다.
+    // 화면 폭을 다 쓰는 구역은 wide_ 로 시작하는 파일로 만든다. 하나라도 있으면 첫 화면에는 오른쪽 칸(aside)이 나오지 않는다.
     // best, faq, items 는 게시판이 아니므로 앞에는 모양과 같은 이름을 적는다. list 와 best, faq 는 반 줄, photo 와 items 는 한 줄을 쓴다.
     // 예) array('best' => 'best', 'notice' => 'list', 'free' => 'list', 'faq' => 'faq', 'gallery' => 'photo', 'items' => 'items')
     'feed' => array(),

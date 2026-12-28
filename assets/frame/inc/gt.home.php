@@ -37,7 +37,7 @@ function gt_item_where()
 
 /**
  * 상품 카드 묶음. 상품이 없으면 빈 글자다.
- * $option: type(상품 유형 1~5), category(1단계 분류), where(더할 조건), order(정렬), count(개수), css(묶음의 클래스)
+ * $option: type(상품 유형 1~5. 0 이면 유형을 가리지 않는다), category(1단계 분류), where(더할 조건), order(정렬), count(개수), css(묶음의 클래스)
  * where 와 order 는 SQL 그대로 들어간다. 주소에서 온 값을 넣지 않는다.
  */
 function gt_item_cards($option)
@@ -45,7 +45,7 @@ function gt_item_cards($option)
     global $g5;
 
     $option += array('type' => 0, 'category' => '', 'where' => '', 'order' => 'it_order, it_id desc', 'count' => 8, 'css' => '');
-    $where = "it_type".(int) $option['type']." = '1' and ".gt_item_where();
+    $where = ($option['type'] ? "it_type".(int) $option['type']." = '1' and " : '').gt_item_where();
     if ($option['category'] !== '') $where .= " and ca_id like '".sql_real_escape_string($option['category'])."%' ";
     if ($option['where'] !== '') $where .= ' and '.$option['where'];
     $cards = new item_list(GT_SHOP_SKIN_PATH.'/main.gt.skin.php', $option['count'], 1, 600, 600);

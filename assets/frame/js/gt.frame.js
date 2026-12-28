@@ -289,8 +289,19 @@
     });
   }
 
+  // 코어의 목록 스킨은 정가와 판매가가 같아도 정가에 줄을 그어 할인처럼 보인다. 싸지 않은 상품의 정가는 뺀다
+  function dropFalseDiscounts() {
+    function won(text) { return Number(text.replace(/\D/g, '')); }
+    all('.sct_cost .sct_dict').forEach(function (before) {
+      var listed = won(before.textContent);
+      var now = won(before.parentNode.textContent.replace(before.textContent, ''));
+      if (now && now >= listed) before.remove();
+    });
+  }
+
   function start() {
     setupMode();
+    dropFalseDiscounts();
     setupHeader();
     setupMenus();
     setupDialogs();

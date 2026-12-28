@@ -277,3 +277,22 @@ def test_the_mode_button_turns_the_page_dark_and_back(page):
     assert style(page, "body", "backgroundColor") != light
     page.click("#mode")
     assert page.get_attribute("#mode", "aria-pressed") == "false" and style(page, "body", "backgroundColor") == light
+
+
+def test_the_mode_button_leaves_the_bar_on_a_phone(page):
+    """휴대폰에서는 서랍 안의 단추를 쓴다"""
+    page.evaluate("document.querySelector('.gt-header__in').insertAdjacentHTML('beforeend', '<button type=button class=\"gt-header__btn gt-mode gt-mode--bar\" id=bar>어두운 화면</button>')")
+
+    assert style(page, "#bar", "display") != "none"
+    page.set_viewport_size({"width": 375, "height": 800})
+    assert style(page, "#bar", "display") == "none"
+
+
+def test_a_price_is_crossed_out_only_when_the_item_is_cheaper_now(browser):
+    """코어의 목록 스킨은 정가와 판매가가 같아도 정가에 줄을 긋는다"""
+    costs = {"same": "46,000원 <span class='sct_dict'>46,000원</span>", "sale": "62,000원 <span class='sct_dict'>78,000원</span>", "ask": "전화문의 <span class='sct_dict'>9,000원</span>"}
+    page = browser.new_page()
+    page.set_content(render().replace("<body>", "<body>" + "".join(f'<div class="sct_cost" id="{name}">{cost}</div>' for name, cost in costs.items())))
+
+    assert [page.locator(f"#{name} .sct_dict").count() for name in costs] == [0, 1, 1]
+    page.close()

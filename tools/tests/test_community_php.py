@@ -164,3 +164,21 @@ def test_settings_survive_the_script_that_picks_the_mode_first(show):
 
 def test_a_board_that_may_be_listed_but_not_read_stays_closed(show):
     assert "theme/gt_grid:photo" in show() and "theme/gt_grid:photo" not in show(closed=True)
+
+
+def test_a_wide_section_leaves_the_grid_and_the_rest_stay_in_it(show):
+    for name in ("hero", "band"):
+        (show.folder / f"inc/feed/wide_{name}.php").write_text(f"<?php echo '[{name}]';", encoding="utf-8")
+    html = show({**ON, "feed": {"hero": "wide_hero", "free": "list", "photo": "photo", "band": "wide_band", "notice": "list"}})
+    main = html[html.index("<main"):html.index("</main>")]
+
+    assert re.findall(r'<div class="gt-feed|\[hero\]|\[band\]|theme/gt_\w+:\w+', main) == ["[hero]", '<div class="gt-feed', "theme/gt_list:free", "theme/gt_grid:photo", "[band]", '<div class="gt-feed', "theme/gt_list:notice"]
+    assert main.count("<div") == main.count("</div>")
+    assert "gt-header--over" in html and "<h1" not in main  # 첫 구역이 큰 그림이면 머리가 그 위에 뜨고, 그 글이 h1 이다
+    assert "gt-aside" not in html  # 폭을 다 쓰는 구역 옆에는 칸을 둘 자리가 없다
+    assert "gt-aside" in show({**ON, "feed": {"hero": "wide_hero"}}, code="include 'head.php'; include 'tail.php';", script="/bbs/board.php")
+
+
+def test_a_theme_whose_settings_have_no_feed_still_opens(show):
+    """새 틀을 얹었지만 설정 파일은 예전 것인 테마"""
+    assert "gt-aside" in show(ON, code="unset($gt_config['feed']); define('_INDEX_', true); include 'head.php'; include 'tail.php';")
