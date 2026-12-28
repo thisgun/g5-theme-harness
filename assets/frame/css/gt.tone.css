@@ -124,6 +124,7 @@
 #container :is(#register_form h2, #fregister section, #sns_register, #faq_con li, #faq_con .con_inner, #sch_res_detail) { border-color: var(--gt-line); }
 #container #faq_con :is(.tit_bg, .tit_btn, .tit_btn i, .closer_btn) { background: none; color: var(--gt-ink-2); }
 #container #faq_con .con_inner .tit_bg { background: var(--gt-surface-2); color: var(--gt-ink); }
+#container #find_info { background: none; }
 #container #find_info .new_win_con { border: 1px solid var(--gt-line); border-radius: var(--gt-radius); background: var(--gt-raised); }
 #container .chk_box input[type="checkbox"] + label span { border-color: var(--gt-line-strong); }
 #container #ctt_con :is(th, a) { background: none; color: var(--gt-ink); }
@@ -134,8 +135,8 @@
 #container .bo_current { color: var(--gt-sale); }
 
 /* 원본에서 바탕과 글자가 다른 규칙에 나뉘어 있어, 복제할 때 한쪽만 토큰으로 바뀌는 자리 */
-.sv_wrap .sv { border: 1px solid var(--gt-line); border-radius: var(--gt-radius-s); background: var(--gt-raised); box-shadow: var(--gt-shadow-float); }
+.sv_wrap .sv { top: 100%; left: 0; margin: 5px 0 0; padding: 0; border: 1px solid var(--gt-line); border-radius: var(--gt-radius-s); background: var(--gt-raised); box-shadow: var(--gt-shadow-float); }
 .sv_wrap .sv::before { border-bottom-color: var(--gt-line-strong); }
-.sv_wrap .sv a { display: block !important; width: 124px; padding: 4px 14px !important; border: 0; color: var(--gt-ink) !important; }
+.sv_wrap .sv a { display: block !important; width: 124px; padding: 4px 14px !important; border: 0; color: var(--gt-ink) !important; font-weight: 400; line-height: 30px; }
 .sv_wrap .sv a:hover { background: var(--gt-surface-2); }
 .new_win .win_ul .selected a { color: var(--gt-on-accent); }

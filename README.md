@@ -14,6 +14,7 @@ HTML 디자인 시안을 그누보드5(영카트5 포함) 테마로 옮기는 Cl
 - 그 사이트가 쓰는 PHP 실행 파일
 - Python 3.11 이상
 - 화면 검사(`tools/check_site.py`)에는 Playwright: `pip install playwright` 뒤 `python -m playwright install chromium`
+- 앞뒤 화면 비교(`tools/compare_shots.py`)에는 Pillow: `pip install pillow`
 
 ## 쓰는 법
 
@@ -44,6 +45,7 @@ python tools/check_site.py http://127.0.0.1:8750 --theme acme-shop --cart
 | `assets/frame/` | 복제한 테마에 얹는 틀(머리, 꼬리, 홈, 스타일, 스크립트) |
 | `tools/clone_theme.py` | 기본 테마 복제와 틀 얹기 |
 | `tools/preview.py` | 사이트를 바꾸지 않고 새 테마로 보여 주는 로컬 서버 |
+| `tools/compare_shots.py` | 새 틀을 얹기 전과 뒤의 화면 그림을 견주어 달라진 화면을 많이 달라진 순서로 알리기 |
 | `tools/theme_image.py` | 관리자 「테마설정」 목록에 나올 대표 그림(`screenshot.png`)을 첫 화면으로 찍기 |
 | `tools/check_theme.py` | 파일 검사: 코어가 기대하는 자리, 라이선스, 로컬 주소, 명조, PHP 문법, 관리자 테마 목록이 읽는 정보, 원본이 바뀐 파일 |
 | `tools/check_site.py` | 화면 검사: 주요 화면(회원가입 입력과 글쓰기도 열어 보기만 한다)을 세 폭(첫 화면은 다섯 폭)으로 열어 가로 넘침, 눌리거나 겹치거나 가려지거나 상자 밖으로 나온 글, 바탕에 묻힌 글자, 테마에 없는 색, 깨진 그림, 글꼴, PHP·스크립트 오류를 본다 |
