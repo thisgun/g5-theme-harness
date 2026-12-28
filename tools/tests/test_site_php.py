@@ -59,7 +59,8 @@ def render(tmp_path):
         (tmp_path / "settings.json").write_text(json.dumps(settings or {}), encoding="utf-8")
         merge = "$gt_config = array_replace($gt_config, json_decode(file_get_contents('settings.json'), true));"
         start = f"chdir({tmp_path.as_posix()!r}); include 'core.php'; include 'inc/gt.lib.php'; {merge} {code}"
-        done = subprocess.run([PHP, "-n", "-r", start], capture_output=True, text=True, encoding="utf-8")
+        # -n(설정 없이)을 쓰지 않는다. 리눅스에서는 dom 과 iconv 가 설정으로 불러오는 확장이라 사라진다
+        done = subprocess.run([PHP, "-r", start], capture_output=True, text=True, encoding="utf-8")
         assert done.returncode == 0 and not re.search("Warning|Notice|Deprecated|Fatal", done.stdout), done.stdout + done.stderr
         return done.stdout
 

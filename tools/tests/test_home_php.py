@@ -106,7 +106,8 @@ def render(tmp_path):
     def run(file="index.php", **site):
         (tmp_path / "site.json").write_text(json.dumps(EMPTY | site), encoding="utf-8")
         code = f"chdir({(tmp_path / 'shop').as_posix()!r}); include {file!r};"
-        done = subprocess.run([PHP, "-n", "-r", code], capture_output=True, text=True, encoding="utf-8")
+        # -n(설정 없이)을 쓰지 않는다. 리눅스에서는 dom 과 iconv 가 설정으로 불러오는 확장이라 사라진다
+        done = subprocess.run([PHP, "-r", code], capture_output=True, text=True, encoding="utf-8")
         assert done.returncode == 0, done.stdout + done.stderr
         assert "Warning" not in done.stdout and "Deprecated" not in done.stdout, done.stdout
         return done.stdout
