@@ -78,15 +78,22 @@
 
 ### 이미 만든 테마에 새 틀을 얹을 때
 
-합치는 도구는 없다. 테마를 만든 때의 `assets/frame`(옛 틀), 지금의 `assets/frame`(새 틀), 테마의 파일을 견주어 합친다. 옛 틀은 이 저장소의 커밋에서 꺼낸다.
+테마를 만든 때의 틀(옛 틀), 지금의 `assets/frame`(새 틀), 테마의 파일을 견주어 합친다. `tools/upgrade_theme.py`가 한다. 옛 틀은 테마의 `origin.json`에 적힌 것을 이 저장소의 git 기록에서 꺼내므로, ZIP이 아니라 `git clone`으로 받은 저장소에서 돌린다.
 
-1. 테마 폴더를 먼저 복사해 두고, 바꾸기 전의 화면을 `check_site.py --cart --shots`로 남긴다.
-2. 옛 틀과 같은 파일은 새 틀로 바꾼다. 고친 파일은 `git merge-file`로 합치고, 색 토큰과 테마만의 규칙은 테마의 것을 남긴다. 스타일은 새 틀의 묶음을 먼저, 테마의 규칙을 뒤에 둔다.
-3. **충돌이 없어도 살핀다.** 테마에 직접 넣은 함수를 틀도 갖게 되면 같은 함수가 두 번 들어가 사이트가 멈춘다(`Cannot redeclare`). 테마의 것을 뺀다. 인자가 달라졌는지도 본다(예: `gt_readable_board()`는 설정 이름이 아니라 게시판 아이디를 받는다. 설정 이름은 `gt_news_board()`에 준다). 머리·꼬리를 테마가 새로 짰으면 틀의 CSS가 찾는 이름표가 없을 수 있다. 예를 들어 안내 띠에 `gt-band__notice`가 없으면 휴대폰에서 띠가 통째로 숨는다. 첫 화면을 테마가 직접 만들었으면 쓰지 않는 `inc/site/`, `inc/feed/`는 넣지 않는다.
-4. 복제 도구가 원본에 넣는 줄은 `assets/frame`에 없어 손으로 옮긴다. `head.sub.php`의 `if($config['cf_add_meta'])` 바로 앞에 `include G5_THEME_PATH.'/inc/theme.head.php';`, 맨 끝에 `include G5_THEME_PATH.'/inc/login.head.php';`, `tail.sub.php`의 `run_event('tail_sub')` 바로 앞에 `include G5_THEME_PATH.'/inc/login.tail.php';`를 넣는다. `readme.txt`의 빈 값은 `0`과 `-`로 채운다. 빠뜨리면 `check_theme.py`가 알린다.
-5. 옛 테마의 `css/`와 `skin/`에는 회색과 흰색이 값 그대로 남아 있어 `color_mode`를 켜면 밝은 상자가 섞인다. 어두운 화면까지 쓰려면 새로 복제한 테마에 옛 테마의 것을 옮기는 편이 빠르다.
-6. 지금 사이트에 켜져 있는 테마는 폴더를 다른 이름으로 복사해 그것으로 먼저 시험하고, 다 되면 옮긴 뒤 사본을 지운다.
-7. 같은 명령으로 다시 검사하고 `python tools/compare_shots.py <앞 폴더> <뒤 폴더>`로 앞의 그림과 견준다. 뜻한 화면만 바뀌었는지, 모든 화면의 높이가 똑같이 줄지 않았는지(머리나 띠가 사라진 것) 본다. `check_site.py`는 있어야 할 것이 사라진 화면을 모른다.
+1. 바꾸기 전의 화면을 `check_site.py --shots`로 남긴다.
+2. `python tools/upgrade_theme.py plan <설치 폴더> <테마>`. 설치 폴더는 바꾸지 않고 작업 폴더(`_workspace/upgrade/<테마>`)에 테마의 사본(`before/`)과 넣을 파일(`ready/`)을 만든다. `origin.json`에 틀이 적혀 있지 않은 옛 테마는 만들거나 마지막으로 틀을 얹은 때의 커밋을 `--from`으로 알려 준다. 커밋을 틀리게 적으면 이미 받은 수정을 테마가 뺀 것으로 보므로 확인하고 적는다.
+3. 알려 준 것을 살핀다.
+   - **정해야 할 곳:** 테마와 틀이 같은 자리를 고쳤다. `ready/`의 파일에서 충돌 표시를 고친다. 틀이 실제로 바꾼 줄은 `conflicts.txt`에 모여 있다. 머리나 첫 화면을 테마가 새로 짰으면 대개 테마의 것을 남기고 그 줄의 수정만 옮긴다.
+   - **스스로 정한 것:** 스타일에서 둘 다 바꾼 속성은 테마의 값을 남긴다. 모양이 아니라 결함을 고친 것(위치, 넘침, 가려짐)이면 틀의 값을 받는다. 테마가 옮겨 둔 규칙은 옮긴 자리에 손으로 고친다.
+   - **고쳐야 넣을 수 있는 것:** 겹친 함수와 없는 함수. 그대로 넣으면 사이트가 멈춘다(`Cannot redeclare`, `Call to undefined function`). 겹친 함수는 테마의 것을 뺀다. 그 파일을 `before/`에서 `ready/`로 복사해 고치면 함께 들어간다. 쓰지 않을 새 파일은 `ready/`에서 지운다. 지운 파일은 받지 않은 것으로 적혀 다음에 다시 나온다.
+   - **살펴볼 것:** 인자가 바뀐 함수, `head.sub.php`가 부르지 않는 틀의 스타일과 스크립트(복제 도구가 넣는 줄이라 손으로 더한다), 틀과 테마가 함께 쓰게 된 클래스 이름. 클래스 이름이 겹치면 틀의 모양이 테마의 구역에 섞이므로, 그 모양을 쓰지 않는 테마는 `ready/`의 틀 스타일에서 그 묶음을 뺀다.
+4. `python tools/upgrade_theme.py apply <설치 폴더> <테마> --php <php>`. 충돌 표시, 함수, PHP 문법을 다시 보고 하나라도 걸리면 아무것도 넣지 않는다. 그 뒤에 테마가 바뀌었어도 멈춘다. **지금 사이트에 켜져 있는 테마는** `--as <테마>-next`로 사본에 먼저 넣어 미리보기로 검사하고, 다 되면 `--as` 없이 다시 넣은 뒤 사본을 지운다. 넣다가 끊겼으면 `undo`로 되돌리고 다시 한다.
+5. `check_theme.py`와 `check_site.py`로 다시 검사하고 `python tools/compare_shots.py <앞 폴더> <뒤 폴더>`로 앞의 그림과 견준다. 뜻한 화면만 바뀌었는지, 모든 화면의 높이가 똑같이 줄지 않았는지(머리나 띠가 사라진 것) 본다. `check_site.py`는 있어야 할 것이 사라진 화면을 모른다. 되돌리려면 `python tools/upgrade_theme.py undo <설치 폴더> <테마>`.
+
+**도구가 모르는 것:**
+- 머리·꼬리를 테마가 새로 짰으면 틀의 CSS가 찾는 이름표가 없을 수 있다. 예를 들어 안내 띠에 `gt-band__notice`가 없으면 휴대폰에서 띠가 통째로 숨는다.
+- 복제 도구가 원본에 넣는 줄은 `assets/frame`에 없어 손으로 옮긴다. `head.sub.php`의 `if($config['cf_add_meta'])` 바로 앞에 `include G5_THEME_PATH.'/inc/theme.head.php';`, 맨 끝에 `include G5_THEME_PATH.'/inc/login.head.php';`, `tail.sub.php`의 `run_event('tail_sub')` 바로 앞에 `include G5_THEME_PATH.'/inc/login.tail.php';`를 넣는다. `readme.txt`의 빈 값은 `0`과 `-`로 채운다. 빠뜨리면 `check_theme.py`가 알린다.
+- 옛 테마의 `css/`와 `skin/`에는 회색과 흰색이 값 그대로 남아 있어 `color_mode`를 켜면 밝은 상자가 섞인다. 어두운 화면까지 쓰려면 새로 복제한 테마에 옛 테마의 것을 옮기는 편이 빠르다.
 
 ## 5. 반드시 남겨야 하는 것
 

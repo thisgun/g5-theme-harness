@@ -37,6 +37,16 @@ python tools/check_site.py http://127.0.0.1:8750 --theme acme-shop --cart
 
 완성한 테마는 관리자 「환경설정 > 테마설정」에서 켭니다. 「기본환경설정, 1:1문의, 쇼핑몰 스킨을 테마에서 설정된 스킨으로 변경」할지 물으면 변경을 고르세요. 게시판과 내용관리 문서의 스킨은 관리자에서 하나씩 「(테마) basic」으로 고릅니다.
 
+### 틀이 새로 나왔을 때
+
+이 저장소를 `git pull`로 갱신해도 이미 만든 테마는 바뀌지 않습니다. 새 틀의 수정을 받으려면 아래처럼 합니다. 테마에서 고친 것은 지키고, 사람이 정해야 할 곳만 알려 줍니다. 자세한 순서는 `references/g5-theme.md`의 「이미 만든 테마에 새 틀을 얹을 때」에 있습니다.
+
+```bash
+python tools/upgrade_theme.py plan <설치 폴더> acme-shop    # 합친 결과를 작업 폴더에만 만든다
+python tools/upgrade_theme.py apply <설치 폴더> acme-shop --php <php 실행 파일>
+python tools/upgrade_theme.py undo <설치 폴더> acme-shop    # 되돌릴 때
+```
+
 ## 구성
 
 | 경로 | 내용 |
@@ -46,6 +56,7 @@ python tools/check_site.py http://127.0.0.1:8750 --theme acme-shop --cart
 | `assets/frame/` | 복제한 테마에 얹는 틀(머리, 꼬리, 홈, 스타일, 스크립트) |
 | `tools/clone_theme.py` | 기본 테마 복제와 틀 얹기 |
 | `tools/preview.py` | 사이트를 바꾸지 않고 새 테마로 보여 주는 로컬 서버 |
+| `tools/upgrade_theme.py` | 이미 만든 테마에 새 틀 얹기: 합친 결과를 먼저 보여 주고(`plan`), 검사한 뒤 넣고(`apply`), 되돌린다(`undo`) |
 | `tools/compare_shots.py` | 새 틀을 얹기 전과 뒤의 화면 그림을 견주어 달라진 화면을 많이 달라진 순서로 알리기 |
 | `tools/theme_image.py` | 관리자 「테마설정」 목록에 나올 대표 그림(`screenshot.png`)을 첫 화면으로 찍기 |
 | `tools/check_theme.py` | 파일 검사: 코어가 기대하는 자리, 라이선스, 로컬 주소, 명조, PHP 문법, 관리자 테마 목록이 읽는 정보, 원본이 바뀐 파일 |

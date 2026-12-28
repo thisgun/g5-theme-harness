@@ -5,6 +5,7 @@
 - `theme/basic` 은 읽기만 한다. 코어 파일과 DB, 관리자 설정은 건드리지 않는다.
 - 새 테마는 화면 하나로 PC 와 휴대폰을 모두 보여 준다. 그래서 `mobile/` 은 복제하지 않는다.
 - 복제할 때의 원본 해시를 `origin.json` 에 남긴다. 그누보드5 를 올린 뒤 check_theme 이 원본이 바뀐 파일을 알려 준다.
+- 틀의 파일도 함께 적어 둔다. 틀이 바뀐 뒤 upgrade_theme 이 이것으로 옛 틀을 찾는다.
 """
 from __future__ import annotations
 
@@ -63,6 +64,15 @@ class CloneError(Exception):
 def digest(path: Path) -> str:
     # 줄바꿈만 다른 사본을 바뀐 파일로 보지 않는다
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def blob_id(data: bytes) -> str:
+    """git 이 이 내용에 붙이는 번호. 저장소의 기록에서 그때의 파일을 다시 꺼낼 수 있다."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def origin_text(origin: dict) -> str:
+    return json.dumps(origin, ensure_ascii=False, indent=1) + "\n"
 
 
 def replace_once(text: str, old: str, new: str, what: str) -> str:
@@ -216,8 +226,9 @@ def clone(install: Path, theme: str, name: str, maker: str) -> Path:
                 write_text(building / path, read_text(FRAME / path))
             else:
                 copy_file(FRAME / path, building / path)
-        origin = {"source": SOURCE, "version": g5_version(install), "files": {path: digest(source / path) for path in files}}
-        write_text(building / ORIGIN_FILE, json.dumps(origin, ensure_ascii=False, indent=1) + "\n")
+        origin = {"source": SOURCE, "version": g5_version(install), "files": {path: digest(source / path) for path in files},
+                  "frame": {path: blob_id((building / path).read_bytes()) for path in frame_files()}}
+        write_text(building / ORIGIN_FILE, origin_text(origin))
         building.rename(target)
     finally:
         if building.exists():
