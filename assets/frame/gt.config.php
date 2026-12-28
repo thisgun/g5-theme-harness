@@ -28,6 +28,7 @@ $gt_config = array(
         'picks'   => array('name' => '골라 둔 상품', 'text' => ''),
         'reviews' => array('name' => '써 본 사람들의 후기', 'text' => '최근에 올라온 후기예요.'),
         'news'    => array('name' => '새 소식', 'text' => ''), // 쇼핑몰이 아닌 첫 화면의 news 구역
+        'cases'   => array('name' => '사례', 'text' => ''), // 쇼핑몰이 아닌 첫 화면의 cases 구역. 예) 납품 사례
         'talk'       => array('name' => '커뮤니티 이야기', 'text' => ''), // 아래 넷은 커뮤니티와 쇼핑몰을 함께 쓰는 사이트의 구역
         'best_posts' => array('name' => '많이 본 글', 'text' => ''),
         'faq'        => array('name' => '자주 묻는 질문', 'text' => ''),
@@ -55,11 +56,18 @@ $gt_config = array(
     'color_mode' => false,
 
     // 쇼핑몰이 아닌 첫 화면의 구역과 순서: '내용관리 문서의 아이디' => '모양'. 비우면 게시판마다 최신 글을 낸다.
-    // 모양: hero 큰 그림, hours 시간표와 오늘 상태, list 항목, steps 순서, people 사람, news 새 글, contact 문의, place 오시는 길, page 글과 사진.
-    // 모양 이름은 inc/site/ 의 파일 이름이다. news 말고는 문서가 없으면 그 구역이 빠진다.
+    // 모양: hero 큰 그림, hours 시간표와 오늘 상태, list 항목, steps 순서, people 사람, news 새 글, contact 문의, place 오시는 길, page 글과 사진,
+    //       compare 나란히 견주는 제품, facts 숫자와 연혁, certs 인증서, cases 사례.
+    // 모양 이름은 inc/site/ 의 파일 이름이다. 게시판에서 오는 news 와 cases 말고는 문서가 없으면 그 구역이 빠진다.
     // 예) array('hero' => 'hero', 'hours' => 'hours', 'service' => 'list', 'news' => 'news', 'contact' => 'contact', 'location' => 'place')
     'sections' => array(),
     'hours_words' => array('open' => '영업', 'closed' => '휴무'), // 오늘 상태에 쓰는 말. 병원은 진료, 휴진
+
+    'hide_kicker' => false, // 문서의 제목을 구역 제목 위의 작은 글로 내지 않으려면 true. 큰 그림의 작은 글은 남는다
+
+    // contact 구역의 단추가 갈 게시판. 비우면 1:1 문의로 가는데, 1:1 문의는 회원만 쓴다. 손님의 문의를 받으려면 여기에 적는다.
+    // 비밀글 사용이 「무조건」이고 손님도 쓸 수 있는 게시판만 받는다. 아니면 1:1 문의로 간다.
+    'contact_board' => '',
 
     // 사이트에서 가장 바라는 행동(예약, 상담 신청). 이름을 적으면 머리와 큰 그림에 단추가, 휴대폰 아래에 전화와 단추가 붙는다.
     // 주소가 # 으로 시작하면 첫 화면의 그 구역으로 간다. 예) 'name' => '예약하기', 'url' => '#contact'
@@ -67,7 +75,7 @@ $gt_config = array(
 
     // 꼬리와 news 구역에 새 글을 보여 줄 게시판. 비우면 나오지 않는다.
     'news_board' => 'notice',
-    'photo_board' => '', // news 구역에 작은 사진과 함께 보여 줄 게시판
+    'photo_board' => '', // news 구역에 작은 사진과 함께, cases 구역에 크게 보여 줄 게시판
     'footer_pages' => array(), // 꼬리의 약관 옆에 더할 내용관리 문서의 아이디. 문서가 있을 때만 나온다
 
     // 회사 정보: 쇼핑몰을 쓰면 쇼핑몰 설정의 사업자 정보가 먼저다. 쇼핑몰이 없는 사이트만 여기에 적는다.

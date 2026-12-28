@@ -18,15 +18,16 @@ define('G5_URL', 'http://site.test'); define('G5_BBS_URL', '/bbs'); define('G5_S
 define('G5_THEME_CSS_URL', '/css'); define('G5_THEME_JS_URL', '/js'); define('G5_LIB_PATH', __DIR__.'/lib'); define('G5_BBS_PATH', __DIR__.'/lib');
 define('G5_SERVER_TIME', strtotime($site['now'])); define('G5_TIME_YMDHIS', $site['now']); define('G5_TIME_YMD', substr($site['now'], 0, 10));
 $g5 = array('title' => '화면', 'board_table' => 'board', 'group_table' => 'grp', 'g5_shop_coupon_zone_table' => 'coupon', 'g5_shop_item_table' => 'item', 'g5_shop_category_table' => 'category'); $default = array('de_send_cost_case' => '', 'de_send_cost_limit' => '', 'de_send_cost_list' => ''); $config = array('cf_title' => '우리 병원', 'cf_analytics' => '', 'cf_use_point' => 0, 'cf_register_point' => 0);
-$is_member = $site['member']; $is_admin = $site['admin']; $member = array('mb_level' => 1, 'mb_nick' => '김'); $urlencode = '';
+$is_member = $site['member']; $is_admin = $site['admin']; $member = array('mb_level' => $site['admin'] ? 10 : 1, 'mb_nick' => '김'); $urlencode = '';
 $_SERVER['SCRIPT_NAME'] = $site['script'];
 function get_content_db($id) { global $site; return isset($site['pages'][$id]) ? array('co_id' => $id, 'co_html' => 1, 'co_subject' => $site['pages'][$id][0], 'co_content' => $site['pages'][$id][1]) : array(); }
 function conv_content($t, $html, $filter = true) { return preg_replace('#<script.*?</script>#s', '', $t); }
-function get_board_db($t) { return in_array($t, array('notice', 'photo', 'adult', 'club'), true) ? array('bo_table' => $t, 'bo_list_level' => 1, 'bo_read_level' => $t === 'photo' && !empty($GLOBALS['site']['closed']) ? 2 : 1, 'bo_device' => 'both', 'gr_id' => $t, 'bo_use_cert' => $t === 'adult' ? 'adult' : '') : array(); }
+function get_board_db($t) { $site_ask = $GLOBALS['site']['board'] ?? array(); return in_array($t, array('notice', 'photo', 'adult', 'club'), true) ? array('bo_table' => $t, 'bo_list_level' => $site_ask['list'] ?? 1, 'bo_read_level' => $t === 'photo' && !empty($GLOBALS['site']['closed']) ? 2 : 1, 'bo_device' => 'both', 'gr_id' => $t, 'bo_use_cert' => $t === 'adult' ? 'adult' : '', 'bo_use_secret' => $site_ask['secret'] ?? 0, 'bo_write_level' => $site_ask['write'] ?? 1) : array(); }
 function get_group($id) { return array('gr_id' => $id, 'gr_use_access' => $id === 'club' ? 1 : 0); }
 function latest($skin, $table, $rows, $len) { return '<b>'.$skin.':'.$table.'</b>'; }
 function get_pretty_url($a, $b = '') { return '/'.$a.'/'.$b; } function get_text($t) { return htmlspecialchars($t, ENT_QUOTES); }
 function clean_xss_tags($t) { return $t; } function correct_goto_url($u) { return $u; } function get_menu_db() { return array(array('me_name' => '소개', 'me_link' => '/about', 'me_target' => 'self')); }
+function cut_str($t, $n) { return mb_substr($t, 0, $n); } function get_list_thumbnail($table, $id) { return array('src' => '/thumb/'.$id.'.jpg'); }
 function get_boxcart_datas_count() { return 0; } function add_stylesheet() {} function add_javascript() {}
 function sql_query($q) { return null; } function sql_fetch_array($r) { return null; } function sql_fetch($q) { return null; } function sql_real_escape_string($t) { return $t; }
 function goto_url($u) { exit('[이동 '.$u.']'); }
@@ -47,7 +48,7 @@ def render(tmp_path):
     (tmp_path / "core.php").write_text(CORE, encoding="utf-8")
     (tmp_path / "shop/_common.php").write_text("<?php include_once dirname(__DIR__).'/core.php';", encoding="utf-8")
     (tmp_path / "lib").mkdir()
-    for name in ("latest", "outlogin", "poll", "visit", "connect", "popular"):
+    for name in ("thumbnail", "latest", "outlogin", "poll", "visit", "connect", "popular"):
         (tmp_path / f"lib/{name}.lib.php").write_text("<?php\n", encoding="utf-8")
     (tmp_path / "lib/newwin.inc.php").write_text("<?php\n", encoding="utf-8")
     (tmp_path / "head.sub.php").write_text("<?php\n", encoding="utf-8")
@@ -241,3 +242,113 @@ def test_more_footer_pages_only_when_they_exist(render):
     html = render(settings={"footer_pages": ["fee", "gone"]}, pages={"fee": ("비급여 <안내>", "<p>글</p>")})
 
     assert 'href="/content/fee">비급여 &lt;안내&gt;</a>' in html and "gone" not in html
+
+
+ROWS = "<table><tbody><tr><th>{0}</th><td>{1}</td></tr><tr><th>관리</th><td>한 해에 한 번</td></tr></tbody></table>"
+
+
+def test_products_are_compared_row_by_row(render):
+    body = ("<h2>대표 제품</h2><p>앞글</p><h3>큰 것</h3><p><img src='/a.svg' alt='큰 것 그림'></p><p>설명</p>" + ROWS.format("크기", "1,200mm")
+            + "<h3>작은 것</h3><p>설명 둘</p><table><tr><th>크기</th><td>300mm</td></tr></table>")
+    html = home(render, {"goods": "compare"}, pages={"goods": ("제품", body)})
+
+    assert html.count("<article") == 2 and "--gt-rows:2" in html  # 표의 줄이 가장 많은 제품에 맞춘다
+    assert "<dt>크기</dt><dd>1,200mm</dd>" in html and "<table" not in html
+    assert 'alt="큰 것 그림"' in html and html.count("gt-compare__pic") == 2  # 사진이 하나라도 있으면 자리를 맞춘다
+    assert "gt-compare__pic" not in home(render, {"goods": "compare"}, pages={"goods": ("제품", "<h3>가</h3><p>글</p>")})
+    assert 'id="goods"' not in home(render, {"goods": "compare"}, pages={"goods": ("제품", "<p>글뿐</p>")})
+
+
+def test_company_numbers_and_history(render):
+    body = "<h2>함께 만듭니다</h2><p>앞글</p>" + ROWS.format("납품한 곳", "1,200<em>곳</em>") + "<h3>걸어온 길</h3>" + ROWS.format("2020년", "<strong>공장 이전</strong>")
+    html = home(render, {"about": "facts"}, pages={"about": ("회사", body)})
+
+    assert html.count("<dl") == 2 and "<table" not in html
+    assert "<dt>납품한 곳</dt><dd>1,200<em>곳</em></dd>" in html
+    assert re.search(r"<h3[^>]*>걸어온 길</h3>.*<dt>2020년</dt><dd><strong>공장 이전</strong></dd>", html, re.S)
+    assert "<dl" not in home(render, {"about": "facts"}, pages={"about": ("회사", "<p>글뿐</p>")})
+
+
+def test_papers_open_at_full_size(render):
+    body = "<h3>품질 인증</h3><p><img src='/iso.jpg' alt=''></p><p>번호 1</p><h3>준비 중</h3><p>곧 올립니다</p>"
+    html = home(render, {"papers": "certs"}, pages={"papers": ("인증", body)})
+
+    assert re.search(r'<a href="/iso\.jpg"[^>]*>.*?품질 인증 크게 보기', html) and html.count("/iso.jpg") == 2
+    assert "<h3>준비 중</h3><p>곧 올립니다</p>" in html
+    assert 'id="papers"' not in home(render, {"papers": "certs"}, pages={"papers": ("인증", "<p>글뿐</p>")})
+
+
+def test_cases_come_from_a_board_and_are_never_called_a_missing_page(render):
+    settings = {"photo_board": "photo", "home": {"cases": {"name": "납품 사례", "text": ""}}}
+    code = "function gt_fake() {} include 'index.php';"
+    html = home(render, {"work": "cases", "gone": "certs"}, settings, admin="super", code=code)
+
+    assert "theme/gt_case:photo" in html and ">납품 사례</h2>" in html
+    assert "(gone)" in html
+    assert 'id="work"' not in home(render, {"work": "cases"})  # 게시판을 정하지 않았으면 제목도 나오지 않는다
+
+
+def test_a_secret_case_shows_neither_its_picture_nor_its_words(render):
+    code = r"""include 'inc/gt.home.php'; include 'inc/gt.site.php'; $bo_table = 'photo'; $bo_subject = '사례';
+        $post = array('wr_id' => 1, 'subject' => '제목', 'wr_datetime' => '2026-01-05 10:00:00', 'ca_name' => '', 'icon_secret' => '', 'wr_option' => 'html1', 'wr_content' => '<p>첫 줄</p><p>둘째 &amp; 줄</p>');
+        $list = array($post, array('wr_id' => 2, 'icon_secret' => '<i></i>', 'wr_content' => '숨길 내용') + $post); include 'skin/latest/gt_case/latest.skin.php';
+        $list = array_reverse($list); echo '[뒤집음]'; include 'skin/latest/gt_case/latest.skin.php';
+        echo gt_excerpt(array('wr_option' => '', 'wr_content' => 'A<5 이고 B') + $post, 50);
+        $list = array(); echo '[빔]'; include 'skin/latest/gt_case/latest.skin.php';"""
+    html = render(code)
+
+    assert "/thumb/1.jpg" in html and "첫 줄 둘째 &amp; 줄" in html
+    assert "/thumb/2.jpg" not in html and "숨길 내용" not in html and "비밀글" in html
+    assert html.endswith("A&lt;5 이고 B[빔]")  # HTML 을 쓰지 않은 글의 < 는 글자다
+
+
+def test_the_sample_folder_can_be_named_in_a_real_page(render):
+    pages = {"service": ("하는 일", "<p><img src='{sample}/a.svg' alt=''></p>"), "story": ("이야기", "<p><img src='{sample}/b.svg' alt=''></p>")}
+    html = home(render, {"service": "list", "story": "page"}, pages=pages)
+
+    assert "/theme/sample/a.svg" in html and "/theme/sample/b.svg" in html and "{sample}" not in html
+
+
+def test_the_small_title_can_be_turned_off(render):
+    pages = {"hero": ("큰 그림", "<h2>큰 글</h2>"), "service": ("하는 일", "<h2>제목</h2><p>글</p>"), "story": ("이야기", "<h2>제목</h2><p>글</p>")}
+    sections = {"hero": "hero", "service": "list", "story": "page"}
+    shown, hidden = home(render, sections, pages=pages), home(render, sections, {"hide_kicker": True}, pages=pages)
+
+    assert all(name in shown for name in ("하는 일", "이야기", "큰 그림"))
+    assert "하는 일" not in hidden and "이야기" not in hidden and "큰 그림" in hidden  # 큰 그림 위의 작은 글은 시안의 글이다
+
+
+ASK = {"contact_board": "notice"}
+
+
+@pytest.mark.parametrize("board, open_to_all", [({"secret": 2, "write": 1}, True), ({"secret": 1, "write": 1}, False), ({"secret": 2, "write": 2}, False), ({"secret": 2, "write": 1, "list": 2}, False)])
+def test_visitors_can_ask_only_on_a_board_that_always_hides_the_post(render, board, open_to_all):
+    pages = {"ask": ("문의", "<p>앞글</p>")}
+    html, admin = (home(render, {"ask": "contact"}, ASK, pages=pages, board=board, admin=who) for who in ("", "super"))
+
+    assert ('href="/bbs/write.php?bo_table=notice"' in html) == open_to_all
+    assert ("1:1 문의 남기기" in html) != open_to_all and ("1:1 문의 남기기" in admin) != open_to_all  # 관리자에게도 손님과 같은 단추를 보인다
+    assert "contact_board" not in html and ("contact_board" in admin) != open_to_all
+
+
+def test_the_sample_menu_is_read_only_in_the_preview(render):
+    (render.folder / "sample").mkdir()
+    (render.folder / "sample/menu.txt").write_text("\ufeff제품 | #goods\r\n  큰 것 | /content/big\r\n\r\n문의\n", encoding="utf-8", newline="")
+
+    assert "제품" not in home(render, {})
+    items = json.loads(render("echo json_encode(gt_sample_menu(file_get_contents('sample/menu.txt')));"))
+    assert [(item["name"], item["url"]) for item in items] == [("제품", "http://site.test/#goods"), ("문의", "#")]
+    assert [child["name"] for child in items[0]["children"]] == ["큰 것"]
+
+
+def test_cells_carry_the_name_of_their_column(render):
+    table = "<table><thead><tr><th>검사</th><th>언제</th><th>기록</th></tr></thead><tbody><tr><th>재질</th><td>처음</td><td>증명서</td></tr></tbody></table>"
+    html = home(render, {"visit": "steps"}, pages={"visit": ("순서", "<ol><li>하나</li></ol><h3>검사</h3>" + table)})
+
+    assert '<th>재질</th><td data-label="언제">처음</td><td data-label="기록">증명서</td>' in html
+
+
+def test_a_table_with_merged_cells_is_left_as_a_table(render):
+    table = "<table><thead><tr><th>구분</th><th>항목</th><th>값</th></tr></thead><tbody><tr><th rowspan='2'>가</th><td>나</td><td>1</td></tr><tr><td>다</td><td>2</td></tr></tbody></table>"
+
+    assert "data-label" not in home(render, {"visit": "steps"}, pages={"visit": ("순서", "<ol><li>하나</li></ol><h3>표</h3>" + table)})

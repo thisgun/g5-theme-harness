@@ -27,7 +27,7 @@
 #container .pg_current { background: var(--gt-fill); color: var(--gt-on-fill); }
 #container :is(.cnt_cmt, #bo_gall .bo_tit .cnt_cmt) { background: none; color: var(--gt-sale); }
 #container #bo_list_total, #container #bo_list_total span { color: var(--gt-ink-2); }
-#container .shop_icon { padding: 2px 7px; border: 1px solid var(--gt-line-strong); border-radius: 4px; background: none; color: var(--gt-ink-2); }
+#container .shop_icon { padding: 2px 7px; border: 1px solid var(--gt-line-strong); border-radius: min(4px, var(--gt-radius-s)); background: none; color: var(--gt-ink-2); }
 #container .shop_icon_5 { border-color: var(--gt-sale); background: none; color: var(--gt-sale); }
 #container .sit_qaa_yet { background: var(--gt-surface-2); }
 
@@ -111,7 +111,8 @@
 #container .sct_40 .list-10-btn .sct_cart { border: 1px solid var(--gt-line-strong); border-radius: var(--gt-radius-pill); background: none; color: var(--gt-ink); }
 #container .sct_40 .list-10-btn .sct_cart:hover { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
 :is(#mb_confirm, #pw_confirm) p strong { color: var(--gt-brand); }
-#container #sch_res_detail .switch_field label { border-color: var(--gt-line-strong); color: var(--gt-ink-2); }
+#container #sch_res_detail .switch_field label { border-color: var(--gt-line-strong); box-shadow: none; color: var(--gt-ink-2); }
+#container ::placeholder { color: var(--gt-ink-2); opacity: 1; } /* 브라우저가 정한 회색은 어두운 칸에서 묻힌다 */
 #container #sch_res_detail .switch_field input:checked + label { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
 /* 목록에서 옵션을 고르는 창 */
 #container .sct_cartop_wr { border: 1px solid var(--gt-line-strong); border-radius: var(--gt-radius); background: var(--gt-raised); color: var(--gt-ink); opacity: 1; }

@@ -287,11 +287,12 @@ function gt_is_blank($html)
 function gt_content($co_id)
 {
     $co = get_content_db($co_id);
-    if (!empty($co['co_id']) && !gt_is_blank($co['co_content'])) return $co;
+    $sample = G5_THEME_URL.'/sample';
+    if (!empty($co['co_id']) && !gt_is_blank($co['co_content'])) return array('co_content' => str_replace('{sample}', $sample, $co['co_content'])) + $co;
 
     $file = G5_THEME_PATH.'/sample/'.preg_replace('/[^a-z0-9_]/', '', $co_id).'.html';
     if (!gt_is_preview() || !is_file($file)) return array();
-    $html = str_replace('{sample}', G5_THEME_URL.'/sample', file_get_contents($file));
+    $html = str_replace('{sample}', $sample, file_get_contents($file));
     return array('co_id' => $co_id, 'co_html' => 1, 'co_content' => $html,
         'co_subject' => preg_match('/<!--\s*문서 제목:\s*(.+?)\s*-->/u', $html, $found) ? $found[1] : $co_id);
 }
@@ -317,6 +318,8 @@ function gt_page_section($co_id)
         $title = gt_e($kicker);
         $kicker = '';
     }
+
+    if (gt_hides_kicker()) $kicker = '';
 
     $file = G5_DATA_PATH.'/content/'.$co['co_id'].'_h';
     $size = is_file($file) ? @getimagesize($file) : false;

@@ -82,7 +82,7 @@
 
 /* 탭 */
 .gt-tabs { display: flex; gap: 8px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; }
-.gt-tabs button { flex: none; min-height: 44px; padding: 0 18px; border: 1px solid var(--gt-line); border-radius: 22px; background: var(--gt-surface); font-size: 15px; font-weight: 600; transition: background-color var(--gt-fast), color var(--gt-fast); }
+.gt-tabs button { flex: none; min-height: 44px; padding: 0 18px; border: 1px solid var(--gt-line); border-radius: var(--gt-radius-pill); background: var(--gt-surface); font-size: 15px; font-weight: 600; transition: background-color var(--gt-fast), color var(--gt-fast); }
 .gt-tabs button:hover { background: var(--gt-surface-2); }
 .gt-tabs button[aria-selected="true"] { border-color: var(--gt-ink); background: var(--gt-ink); color: var(--gt-surface); }
 
@@ -106,7 +106,7 @@
 .gt-card__price del { color: var(--gt-ink-2); font-size: 13px; }
 .gt-card__score { margin-top: 4px; color: var(--gt-ink-2); font-size: 13px; }
 .gt-card__score i { margin-right: 3px; color: var(--gt-star); font-style: normal; }
-.gt-add { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-top: 10px; padding: 0 16px 0 12px; border: 1px solid var(--gt-line); border-radius: 20px; background: var(--gt-surface); font-size: 14px; font-weight: 700; transition: background-color var(--gt-fast), color var(--gt-fast), border-color var(--gt-fast); }
+.gt-add { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; margin-top: 10px; padding: 0 16px 0 12px; border: 1px solid var(--gt-line); border-radius: var(--gt-radius-pill); background: var(--gt-surface); font-size: 14px; font-weight: 700; transition: background-color var(--gt-fast), color var(--gt-fast), border-color var(--gt-fast); }
 .gt-add:hover { border-color: var(--gt-ink); background: var(--gt-ink); color: var(--gt-surface); }
 .gt-add .gt-icon { width: 16px; height: 16px; }
 
@@ -116,7 +116,7 @@
 .gt-card .sct_cartop_wr form { width: 100%; margin: auto 0; }
 .gt-card .sct_cartop_wr label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
 .gt-card .sct_cartop_wr .it_option { width: 100%; height: 44px; margin-bottom: 10px; padding: 0 10px; border: 1px solid var(--gt-line); border-radius: var(--gt-radius-s); background: var(--gt-surface); }
-.gt-card .sct_cartop_wr :is(.cartopt_cart_btn, .cartopt_close_btn) { width: 100%; min-height: 44px; margin: 0 0 6px; padding: 0; border: 1px solid var(--gt-ink); border-radius: 22px; background: var(--gt-ink); color: var(--gt-surface); font-weight: 700; }
+.gt-card .sct_cartop_wr :is(.cartopt_cart_btn, .cartopt_close_btn) { width: 100%; min-height: 44px; margin: 0 0 6px; padding: 0; border: 1px solid var(--gt-ink); border-radius: var(--gt-radius-pill); background: var(--gt-ink); color: var(--gt-surface); font-weight: 700; }
 .gt-card .sct_cartop_wr .cartopt_close_btn { background: none; color: var(--gt-ink); }
 
 /* 첫 장이 큰 순위 격자 */

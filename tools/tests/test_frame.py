@@ -1,4 +1,6 @@
 """틀의 스타일과 스크립트를 진짜 브라우저에서 움직여 본다. PHP 없이, 같은 이름을 쓰는 작은 화면으로 본다."""
+import re
+
 import pytest
 from conftest import FRAME
 
@@ -296,3 +298,99 @@ def test_a_price_is_crossed_out_only_when_the_item_is_cheaper_now(browser):
 
     assert [page.locator(f"#{name} .sct_dict").count() for name in costs] == [0, 1, 1]
     page.close()
+
+
+def test_every_corner_can_be_squared_from_the_tokens():
+    fixed = [(path.name, line.strip()[:80]) for path in (FRAME / "css").glob("*.css") for line in path.read_text(encoding="utf-8").splitlines()
+             if any(re.search(r"(?<![\w.(])[1-9]\d*px", value) for value in re.findall(r"border-radius:([^;}]*)", line))]
+
+    assert fixed == []
+
+
+SITE = """<!doctype html><html lang="ko" data-theme="{theme}"><meta charset="utf-8"><style>*, :after, :before {{box-sizing: border-box}} h3, p, dl, dd, ol {{margin: 0; padding: 0}} {css}</style>
+<main id="container" class="gt-main gt-main--home">{body}</main></html>"""
+
+
+def site(browser, body, width, theme="light"):
+    css = "\n".join((FRAME / "css" / name).read_text(encoding="utf-8") for name in ("gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.tone.css", "gt.home.css", "gt.site.css"))
+    opened = browser.new_page(viewport={"width": width, "height": 900})
+    opened.set_content(SITE.format(theme=theme, css=css, body=body))
+    return opened
+
+
+def test_compared_rows_stay_level_when_one_product_says_more(browser):
+    one = "<article class='gt-compare__one'><h3>제품</h3><div class='gt-compare__text'>{text}</div><dl><div><dt>크기</dt><dd>{size}</dd></div><div class='last'><dt>관리</dt><dd>한 번</dd></div></dl></article>"
+    body = "<div class='gt-sec__in'><div class='gt-compare' style='--gt-rows:2'>" + one.format(text="짧다", size="작다") + one.format(text="긴 설명 " * 40, size="아주 긴 값 " * 20) + "</div></div>"
+    page = site(browser, body, 1280)
+    tops = page.evaluate("[...document.querySelectorAll('.last')].map(e => e.getBoundingClientRect().top)")
+    page.set_viewport_size({"width": 375, "height": 900})
+    lefts = page.evaluate("[...document.querySelectorAll('article')].map(e => e.getBoundingClientRect().left)")
+    page.close()
+
+    assert tops[0] == pytest.approx(tops[1], abs=1) and lefts[0] == lefts[1]
+
+
+@pytest.mark.parametrize("count", [3, 4, 5, 6, 7])
+def test_the_last_step_is_never_left_alone(browser, count):
+    page = site(browser, "<div class='gt-sec__in'><div class='gt-steps'><ol>" + "<li><strong>단계</strong>설명</li>" * count + "</ol></div></div>", 1024)
+    for width in (1024, 1200, 1280, 1366, 1440, 1920):
+        page.set_viewport_size({"width": width, "height": 900})
+        tops = page.evaluate("[...document.querySelectorAll('li')].map(e => Math.round(e.getBoundingClientRect().top))")
+        assert tops.count(tops[-1]) > 1, (width, tops)
+    page.close()
+
+
+def test_hints_in_dark_fields_can_be_read(browser):
+    page = site(browser, "<input id='hint' placeholder='검색어'><div id='sch_res_detail'><div class='switch_field'><label id='and'>AND</label></div></div><p id='ink' style='color: var(--gt-ink-2)'>글</p>", 1280, "dark")
+    page.add_style_tag(content=".switch_field label {box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3)}")
+    hint, ink = page.evaluate("[getComputedStyle(hint, '::placeholder').color, getComputedStyle(ink).color]")
+    shadow = style(page, "#and", "boxShadow")
+    page.close()
+
+    assert hint == ink and shadow == "none"
+
+
+def test_four_products_never_leave_one_alone(browser):
+    page = site(browser, "<div class='gt-sec__in'><div class='gt-compare' style='--gt-rows:0'>" + "<article class='gt-compare__one'><h3>제품</h3><div>글</div></article>" * 4 + "</div></div>", 768)
+    for width in (768, 900, 1024, 1200, 1440):
+        page.set_viewport_size({"width": width, "height": 900})
+        tops = page.evaluate("[...document.querySelectorAll('article')].map(e => Math.round(e.getBoundingClientRect().top))")
+        assert tops.count(tops[-1]) > 1, (width, tops)
+    page.close()
+
+
+@pytest.mark.parametrize("box", ["gt-note", "gt-contact", "gt-section__head"])
+def test_tables_written_in_a_page_fill_their_box(browser, box):
+    page = site(browser, f"<section class='gt-sec'><div class='{box}'><div id='box'><table><tr><th id='name'>검사</th><td>값</td></tr></table></div></div></section>", 1280)
+    wide = page.evaluate("document.querySelector('table').offsetWidth / document.querySelector('#box').offsetWidth")
+    align, line = style(page, "#name", "textAlign"), style(page, "#name", "borderBottomWidth")
+    page.close()
+
+    assert wide == 1 and align == "left" and line == "1px"
+
+
+def test_a_wide_table_becomes_named_lines_on_a_phone(browser):
+    row = "<tr><th>압력, 누설 시험</th><td data-label='언제'>재료가 들어올 때</td><td data-label='무엇을'>새는 곳이 없는지</td></tr>"
+    page = site(browser, f"<div class='gt-note'><table><thead><tr><th>검사</th><th>언제</th><th>무엇을</th></tr></thead><tbody>{row}</tbody></table></div>", 375)
+    head, label, wide = page.is_visible("thead"), page.evaluate("getComputedStyle(document.querySelector('td'), '::before').content"), page.evaluate("document.querySelector('td').offsetWidth")
+    page.set_viewport_size({"width": 1280, "height": 900})
+    page.close()
+
+    assert not head and label == '"언제"' and wide > 280
+
+
+def test_names_in_a_table_stay_in_one_piece(browser):
+    page = site(browser, "<div class='gt-section__head'><table><tr><th id='name'><span>대중교통</span></th><td>○○역에서 00번 버스, 산업단지 입구에서 내려 걸어서 00분</td></tr><tr><th>방문하실 때</th><td>공장 안을 보시려면 하루 전에 약속을 잡아 주세요. 안전모는 저희가 드립니다.</td></tr></table></div>", 375)
+    lines = page.evaluate("document.querySelector('#name span').getClientRects().length")
+    page.close()
+
+    assert lines == 1
+
+
+def test_links_in_the_big_picture_keep_its_ink_when_the_screen_is_dark(browser):
+    page = site(browser, "<section class='gt-top'><div class='gt-top__lead'><p id='lead'>글 <a href='#a' id='link'>제품 비교하기</a></p></div></section>", 1280, "dark")
+    page.add_style_tag(content="a {color: #fff; text-decoration: none}")
+    same, line = style(page, "#link", "color") == style(page, "#lead", "color"), style(page, "#link", "textDecorationLine")
+    page.close()
+
+    assert same and line == "underline"

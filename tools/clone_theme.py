@@ -42,6 +42,10 @@ NEUTRALS = {
     "background": [(0xfa, "--gt-raised"), (0xf0, "--gt-surface-2"), (0xd8, "--gt-surface-3"), (0, None)],
     "border": [(0xfa, "--gt-raised"), (0x98, "--gt-line"), (0x60, "--gt-line-strong"), (0, "--gt-ink")],
 }
+# 모서리는 원본의 값을 그대로 두되 토큰보다 크지 않게 한다. 기본 모습은 같고, 각진 시안에서 토큰을 0 으로 두면 스킨도 각진다
+CORNERS = [(6, "--gt-radius-s"), (8, "--gt-radius"), (9999, "--gt-radius-pill")]
+CORNER = re.compile(r"(border(?:-(?:top|bottom)-(?:left|right))?-radius\s*:)([^;}]*)", re.I)
+PIXELS = re.compile(r"(?<![\w.])([1-9]\d*)px")
 NEUTRAL_SPREAD = 20  # 빨강·초록·파랑의 차이가 이보다 작으면 회색으로 본다
 RULE = re.compile(r"\{([^{}]*)\}")
 PAINT = re.compile(r"(?<![\w-])(color|background|border)((?:-(?:top|right|bottom|left))?(?:-color)?\s*:)([^;]*)", re.I)
@@ -109,7 +113,12 @@ def recolor(css: str) -> str:
     for variable, colors in COLORS.items():
         for color in colors:
             css = re.sub(rf"{color}\b", variable, css, flags=re.I)
+    css = CORNER.sub(lambda m: m[1] + PIXELS.sub(lambda size: corner(int(size[1])), m[2]), css)
     return RULE.sub(lambda rule: "{" + recolor_rule(rule[1]) + "}", css)
+
+
+def corner(size: int) -> str:
+    return f"min({size}px, var({next(name for limit, name in CORNERS if size <= limit)}))"
 
 
 def recolor_rule(body: str) -> str:

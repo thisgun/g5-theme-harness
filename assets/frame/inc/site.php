@@ -24,5 +24,8 @@ $gt_missing = $is_admin || gt_is_preview() ? gt_missing_docs() : array();
 if ($gt_missing) { // 미리보기와 관리자에게만 보인다 ?>
 <p class="gt-setup">운영자 안내: 내용관리에 없거나 비어 있는 문서가 있습니다(<?php echo gt_e(implode(', ', $gt_missing)); ?>). 채우기 전까지 실제 사이트에서는 그 구역이 빠집니다.</p>
 <?php }
+if (($is_admin || gt_is_preview()) && !empty($gt_config['contact_board']) && gt_contact_board() === '') { ?>
+<p class="gt-setup">운영자 안내: 문의를 받을 게시판(contact_board)을 쓰지 못해 1:1 문의로 잇습니다. 게시판관리에서 비밀글 사용을 「무조건」으로, 목록보기·글읽기·글쓰기 권한을 1로 정하세요.</p>
+<?php }
 
 include_once(G5_THEME_PATH.'/tail.php');

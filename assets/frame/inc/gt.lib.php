@@ -89,6 +89,9 @@ function gt_mode_button($class = '')
 /** 관리자 「메뉴설정」의 메뉴. 항목: name, url, target, children */
 function gt_menu_items()
 {
+    $sample = G5_THEME_PATH.'/sample/menu.txt';
+    if (gt_is_preview() && is_file($sample)) return gt_sample_menu(file_get_contents($sample));
+
     $items = array();
     foreach ((array) get_menu_db(0, true) as $row) {
         if (empty($row['me_name'])) continue;
@@ -215,6 +218,28 @@ function gt_phone()
 function gt_phone_url()
 {
     return 'tel:'.preg_replace('/[^0-9+]/', '', gt_phone());
+}
+
+/** 미리보기에서만 쓰는 예시 메뉴: 한 줄에 「이름 | 주소」, 들여 쓴 줄은 바로 위 메뉴의 아래 메뉴다. # 으로 시작하는 주소는 첫 화면의 구역이다. */
+function gt_sample_menu($text)
+{
+    $items = array();
+    foreach (preg_split('/\R/', preg_replace('/^\x{FEFF}/u', '', $text)) as $line) {
+        list($name, $url) = array_map('trim', explode('|', $line.'|'));
+        if ($name === '') continue;
+        $item = array('name' => $name, 'url' => $url === '' ? '#' : ($url[0] === '#' ? G5_URL.'/'.$url : $url), 'target' => 'self', 'children' => array());
+        if ($items && ctype_space($line[0])) $items[count($items) - 1]['children'][] = $item;
+        else $items[] = $item;
+    }
+    return $items;
+}
+
+/** 문서 제목을 구역 제목 위의 작은 글로 내지 않는가(gt.config.php 의 hide_kicker) */
+function gt_hides_kicker()
+{
+    global $gt_config;
+
+    return !empty($gt_config['hide_kicker']);
 }
 
 /** 사이트에서 가장 바라는 행동(gt.config.php 의 action). 이름이 없으면 null. */

@@ -13,7 +13,7 @@ PHP = shutil.which("php")
 # 자료는 시험이 $site 로 준다. SQL 은 풀지 않고, 어느 표에서 무엇을 묻는지만 보고 답한다
 CORE = r"""<?php
 error_reporting(E_ALL); ini_set('display_errors', '1');
-define('_GNUBOARD_', true); define('G5_THEME_PATH', __DIR__); define('G5_THEME_SHOP_PATH', __DIR__.'/shop');
+define('_GNUBOARD_', true); define('G5_THEME_PATH', __DIR__); define('G5_THEME_URL', '/theme'); define('G5_THEME_SHOP_PATH', __DIR__.'/shop');
 define('G5_SHOP_SKIN_PATH', __DIR__.'/nowhere'); define('G5_DATA_PATH', __DIR__.'/data'); define('G5_DATA_URL', '/data');
 define('G5_SHOP_URL', '/shop'); define('G5_BBS_URL', '/bbs'); define('G5_TIME_YMDHIS', '2026-01-01 00:00:00'); define('G5_TIME_YMD', '2026-01-01');
 define('G5_USE_SHOP', true); define('G5_THEME_CSS_URL', '/css'); define('G5_THEME_JS_URL', '/js');

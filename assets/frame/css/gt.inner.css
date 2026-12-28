@@ -35,7 +35,7 @@
 #container #sct_ct_1, #container .sct_ct { border: 0; padding: 0; background: none; }
 #container :is(#sct_ct_1, .sct_ct) ul { display: flex; flex-wrap: wrap; gap: 8px; }
 #container :is(#sct_ct_1, .sct_ct) li { float: none; width: auto; margin: 0; padding: 0; }
-#container :is(#sct_ct_1, .sct_ct) li a { display: block; padding: 8px 14px; border: 1px solid var(--gt-line); border-radius: 20px; font-weight: 500; line-height: 1.4; }
+#container :is(#sct_ct_1, .sct_ct) li a { display: block; padding: 8px 14px; border: 1px solid var(--gt-line); border-radius: var(--gt-radius-pill); font-weight: 500; line-height: 1.4; }
 #container :is(#sct_ct_1, .sct_ct) li a:hover { border-color: var(--gt-ink); }
 #container #sct_sortlst { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 0; padding: 4px 0; border: 0; border-bottom: 1px solid var(--gt-line); background: none; }
 #container #sct_sort { float: none; }
@@ -52,7 +52,7 @@
 #container #sit_pvi_big img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
 #container #sit_pvi_thumb { float: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #container #sit_pvi_thumb li { margin: 0; }
-#container #sit_pvi_thumb img { display: block; border-radius: 4px; }
+#container #sit_pvi_thumb img { display: block; border-radius: min(4px, var(--gt-radius-s)); }
 #container #sit_title { font-size: clamp(22px, 1.1rem + 1vw, 30px); letter-spacing: -0.02em; line-height: 1.35; word-break: keep-all; }
 #container #sit_ov .sit_opt_prc { width: auto; min-width: 100px; }
 #container #sit_ov_btn { display: flex; gap: 8px; }
@@ -169,6 +169,7 @@
 /* 글 제목: 원본이 제목의 크기를 묶음의 2em 으로 잡으므로 크기는 제목에만 준다 */
 #container #bo_v_title { font-size: 16px; line-height: 1.4; }
 #container #bo_v_title .bo_v_tit { font-size: clamp(22px, 1.1rem + 1vw, 32px); letter-spacing: -0.02em; word-break: keep-all; overflow-wrap: anywhere; }
+#container #bo_v_con { word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 후기·문의 모음, 검색 */
 @media (max-width: 1199px) {
@@ -193,7 +194,7 @@
 #container #ssch_cate ul { display: flex; flex-wrap: wrap; gap: 8px; }
 #container #ssch_cate ul::after { content: none; }
 #container #ssch_cate li { float: none; width: auto; border: 0; }
-#container #ssch_cate a { padding: 8px 14px; border: 1px solid var(--gt-line); border-radius: 20px; line-height: 1.4; }
+#container #ssch_cate a { padding: 8px 14px; border: 1px solid var(--gt-line); border-radius: var(--gt-radius-pill); line-height: 1.4; }
 #container #ssch_cate a:hover { border-color: var(--gt-ink); color: var(--gt-ink); }
 @media (max-width: 767px) {
   #container #ssch_frm .ssch_scharea { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

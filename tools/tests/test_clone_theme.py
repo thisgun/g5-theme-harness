@@ -182,3 +182,14 @@ def test_the_color_mode_is_decided_before_the_page_is_painted(install):
     head = (clone(install, "my-theme", "내 테마", "") / "head.sub.php").read_text(encoding="utf-8")
 
     assert head.index("inc/theme.head.php") < head.index("gt.tokens.css")
+
+
+@pytest.mark.parametrize("before, after", [
+    (".a{border-radius:3px}", ".a{border-radius:min(3px, var(--gt-radius-s))}"),
+    (".a{border-radius: 5px 0 0 5px !important}", ".a{border-radius: min(5px, var(--gt-radius-s)) 0 0 min(5px, var(--gt-radius-s)) !important}"),
+    (".a{border-top-left-radius:8px;border-radius:30px}", ".a{border-top-left-radius:min(8px, var(--gt-radius));border-radius:min(30px, var(--gt-radius-pill))}"),
+    # 동그라미와 0, 이름만 닮은 것은 그대로 둔다
+    (".a{border-radius:50%;border-radius:0;padding:3px}", ".a{border-radius:50%;border-radius:0;padding:3px}"),
+])
+def test_corners_follow_the_theme_without_changing_the_default_look(before, after):
+    assert recolor(before) == after

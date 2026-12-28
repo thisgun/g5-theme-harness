@@ -51,7 +51,25 @@ function gt_doc_part($html)
     foreach (iterator_to_array($body->getElementsByTagName('p')) as $p) {
         if (gt_is_blank($p->ownerDocument->saveHTML($p))) $p->parentNode->removeChild($p);
     }
+    foreach ($body->getElementsByTagName('table') as $table) gt_label_cells($table);
     return array('html' => gt_inner_html($body), 'images' => $images);
+}
+
+/** 표 머리가 있으면 칸마다 그 열의 이름을 단다. 휴대폰에서는 머리가 숨고 이 이름이 값 앞에 나온다. 합친 칸이 있으면 열을 셀 수 없어 그대로 둔다. */
+function gt_label_cells($table)
+{
+    $head = $table->getElementsByTagName('thead')->item(0);
+    if (!$head || preg_match('/<t[hd]\b[^>]*\s(?:col|row)span=/i', gt_inner_html($table))) return;
+    $names = array();
+    foreach ($table->getElementsByTagName('tr') as $line) {
+        $order = 0;
+        foreach ($line->childNodes as $cell) {
+            if (!in_array($cell->nodeName, array('th', 'td'), true)) continue;
+            if ($line->parentNode === $head) $names[$order] = trim($cell->textContent);
+            elseif ($order > 0 && !empty($names[$order])) $cell->setAttribute('data-label', $names[$order]);
+            $order++;
+        }
+    }
 }
 
 function gt_dom($html)
@@ -100,8 +118,60 @@ function gt_doc_image($image, $lazy = true)
 function gt_doc_head($id, $doc, $html)
 {
     return '<header class="gt-section__head gt-reveal"><div>'
-        .($doc['kicker'] !== '' ? '<p class="gt-kicker">'.gt_e($doc['kicker']).'</p>' : '')
+        .($doc['kicker'] !== '' && !gt_hides_kicker() ? '<p class="gt-kicker">'.gt_e($doc['kicker']).'</p>' : '')
         .'<h2 id="'.gt_e($id).'-title">'.$doc['title'].'</h2>'.$html.'</div></header>';
+}
+
+/** 본문의 첫 표를 줄마다 array(이름, 값) 으로 읽고, 표를 뺀 나머지 글을 함께 낸다. 칸이 하나뿐인 줄과 표 머리는 세지 않는다. */
+function gt_table_rows($html)
+{
+    $dom = gt_dom($html);
+    $table = $dom->getElementsByTagName('table')->item(0);
+    if (!$table) return array(array(), $html);
+
+    $rows = array();
+    foreach ($table->getElementsByTagName('tr') as $line) {
+        if ($line->parentNode->nodeName === 'thead') continue;
+        $cells = array();
+        foreach ($line->childNodes as $cell) if (in_array($cell->nodeName, array('th', 'td'), true)) $cells[] = gt_inner_html($cell);
+        if (count($cells) > 1) $rows[] = $cells;
+    }
+    $table->parentNode->removeChild($table);
+    return array($rows, gt_inner_html($dom->getElementsByTagName('body')->item(0)));
+}
+
+function gt_rows($rows, $class = '')
+{
+    if (!$rows) return '';
+    $html = '<dl'.($class !== '' ? ' class="'.$class.'"' : '').'>';
+    foreach ($rows as $row) $html .= '<div><dt>'.$row[0].'</dt><dd>'.$row[1].'</dd></div>';
+    return $html.'</dl>';
+}
+
+/** 글의 앞부분을 글자만 낸다. 비밀글이면 빈 글자다. */
+function gt_excerpt($post, $length)
+{
+    if (!empty($post['icon_secret']) || empty($post['wr_content'])) return '';
+    $text = $post['wr_content'];
+    if (!empty($post['wr_option']) && strpos($post['wr_option'], 'html') !== false) { // 문단끼리 붙지 않게 띄우고 태그를 지운다
+        $text = html_entity_decode(strip_tags(str_replace('<', ' <', $text)), ENT_QUOTES, 'UTF-8');
+    }
+    return gt_e(cut_str(trim(preg_replace('/[\s\x{00a0}]+/u', ' ', $text)), $length));
+}
+
+/**
+ * 누구나 글을 남길 문의 게시판(gt.config.php 의 contact_board). 연락처가 적힌 글이 드러나지 않도록,
+ * 비밀글을 「무조건」 쓰고 손님도 쓸 수 있는 게시판만 낸다. 아니면 빈 글자다.
+ */
+function gt_contact_board()
+{
+    $table = gt_news_board('contact_board');
+    if ($table === '') return '';
+    $board = get_board_db($table, true);
+    $group = get_group($board['gr_id'], true);
+    // 지금 보는 사람이 아니라 손님을 기준으로 본다. 그래야 관리자도 설정이 틀린 것을 안다
+    $is_open = max($board['bo_list_level'], $board['bo_read_level'], $board['bo_write_level']) <= 1 && $board['bo_use_cert'] === '' && empty($group['gr_use_access']);
+    return $is_open && (int) $board['bo_use_secret'] === 2 ? $table : '';
 }
 
 /**
@@ -212,7 +282,7 @@ function gt_missing_docs()
 
     $missing = array();
     foreach ($gt_config['sections'] as $co_id => $shape) {
-        if ($shape === 'news') continue;
+        if (in_array($shape, array('news', 'cases'), true)) continue; // 게시판에서 온다
         $co = get_content_db($co_id);
         if (empty($co['co_id']) || gt_is_blank($co['co_content'])) $missing[] = $co_id;
     }
