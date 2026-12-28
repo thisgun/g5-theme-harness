@@ -405,3 +405,9 @@ def test_the_find_account_boxes_fit_a_phone(browser):
     html = '<div style="padding: 0 16px"><div id="find_info" class="new_win"><div class="new_win_con"><h3>이메일로 찾기</h3></div><div class="new_win_con"><h3>본인인증으로 찾기</h3></div></div></div>'
 
     assert measure(browser, framed(html, original))["overflow"] <= 1
+
+
+def test_what_a_closed_answer_holds_is_not_on_the_screen(browser):
+    answer = '<details style="border: 1px solid #000" {}><summary>질문</summary><div style="height: 10px"><p>첫째 줄<br>둘째 줄<br>셋째 줄</p></div></details><p>다음 글</p>'
+
+    assert measure(browser, answer.format(""))["spill"] == [] and measure(browser, answer.format("open"))["spill"] != []

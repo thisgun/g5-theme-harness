@@ -13,8 +13,10 @@ $gt_categories = $gt_is_shop ? gt_category_items() : array();
 $gt_nav = $gt_is_shop ? gt_shop_types() : gt_menu_items();
 $gt_q = isset($_GET[$gt_is_shop ? 'q' : 'stx']) && is_string($_GET[$gt_is_shop ? 'q' : 'stx']) ? clean_xss_tags($_GET[$gt_is_shop ? 'q' : 'stx'], 1, 1) : '';
 $gt_quick = $gt_is_shop ? array_merge($gt_nav, $gt_categories) : $gt_nav; // 휴대폰에서 옆으로 미는 메뉴
+$gt_services = gt_services();
 $gt_notice = array('name' => $gt_config['notice_text'], 'url' => $gt_config['notice_url']);
-if ($gt_notice['name'] === '' && $gt_first_benefit = current(gt_benefits())) {
+// 두 곳을 오가는 띠가 있으면 띠가 두 줄이 되지 않게, 운영자가 적은 안내만 낸다
+if ($gt_notice['name'] === '' && !$gt_services && $gt_first_benefit = current(gt_benefits())) {
     $gt_notice = array('name' => $gt_first_benefit['title'], 'url' => $gt_first_benefit['url']);
 }
 $gt_action = gt_action();
@@ -25,17 +27,38 @@ $gt_cart_count = gt_uses_shop() ? (int) get_boxcart_datas_count() : 0;
 <?php
 if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이어
 ?>
+<?php if (!$gt_services || $gt_notice['name'] !== '') { ?>
 <div class="gt-band">
     <div class="gt-band__in">
         <?php if ($gt_notice['name'] !== '') { ?>
         <p class="gt-band__notice"><?php echo $gt_notice['url'] !== '' ? gt_link($gt_notice) : gt_e($gt_notice['name']); ?></p>
         <?php } ?>
+        <?php if (!$gt_services) { ?>
         <ul class="gt-band__links">
             <?php foreach (gt_account_links() as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?>
             <?php foreach (array_slice(gt_support_links(), 0, 3) as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?>
         </ul>
+        <?php } ?>
     </div>
 </div>
+<?php } ?>
+<?php if ($gt_services) { ?>
+<div class="gt-switch">
+    <div class="gt-switch__in">
+        <nav aria-label="커뮤니티와 쇼핑몰">
+            <ul class="gt-switch__tabs">
+                <?php foreach ($gt_services as $gt_item) { ?>
+                <li><a href="<?php echo gt_e($gt_item['url']); ?>"<?php echo $gt_item['current'] ? ' aria-current="true"' : ''; ?>><?php echo gt_e($gt_item['name']); ?></a></li>
+                <?php } ?>
+            </ul>
+        </nav>
+        <ul class="gt-switch__links">
+            <?php foreach (array_merge($gt_is_shop ? array() : array(array('name' => '새 글', 'url' => G5_BBS_URL.'/new.php')), array_slice(gt_support_links(), $gt_is_shop ? 0 : 1, $gt_is_shop ? 4 : 2), gt_account_links()) as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?>
+        </ul>
+        <?php echo gt_mode_button(); ?>
+    </div>
+</div>
+<?php } ?>
 <header class="gt-header<?php echo defined('GT_HERO') ? ' gt-header--over' : ''; ?>" data-gt-header>
     <div class="gt-header__in">
         <button type="button" class="gt-header__btn gt-header__menu" data-gt-open="gt-drawer" aria-haspopup="dialog"><?php echo gt_icon('menu'); ?><span class="gt-sr">전체 메뉴</span></button>
@@ -75,6 +98,7 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
         </nav>
 
         <div class="gt-header__tools">
+            <?php if (!$gt_services) echo gt_mode_button('gt-mode--bar'); ?>
             <?php if ($gt_action) { ?>
             <?php if (gt_phone() !== '') { ?><a class="gt-header__tel" href="<?php echo gt_e(gt_phone_url()); ?>"><?php echo gt_icon('phone'); ?><span class="gt-sr">전화 </span><?php echo gt_e(gt_phone()); ?></a><?php } ?>
             <?php echo gt_link($gt_action, 'gt-btn gt-btn--cta gt-header__cta'); ?>
@@ -123,6 +147,7 @@ if (defined('_INDEX_')) include G5_BBS_PATH.'/newwin.inc.php'; // 팝업레이�
 <dialog id="gt-drawer" class="gt-drawer" aria-label="전체 메뉴">
     <div class="gt-drawer__top">
         <p class="gt-drawer__hello"><?php echo $is_member ? get_text($member['mb_nick']).'님, 반갑습니다' : '로그인하고 이용하세요'; ?></p>
+        <?php if (!$gt_services) echo gt_mode_button(); ?>
         <button type="button" class="gt-header__btn" data-gt-close><?php echo gt_icon('close'); ?><span class="gt-sr">메뉴 닫기</span></button>
     </div>
     <ul class="gt-drawer__account"><?php foreach (gt_account_links() as $gt_item) echo '<li>'.gt_link($gt_item).'</li>'; ?></ul>

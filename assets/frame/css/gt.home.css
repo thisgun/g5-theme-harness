@@ -52,7 +52,7 @@
 .gt-quick__icon img { width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--gt-ease); }
 .gt-quick a:hover { color: var(--gt-brand); }
 .gt-quick a:hover img { transform: scale(1.08); }
-.gt-quick .is-sale .gt-quick__icon { background: var(--gt-sale); color: #fff; }
+.gt-quick .is-sale .gt-quick__icon { background: var(--gt-sale); color: var(--gt-on-sale); }
 @media (min-width: 1080px) {
   .gt-hero:not(.is-plain) + .gt-quick { margin-top: -56px; }
   .gt-quick__board { display: flex; padding: 28px 24px; border-radius: var(--gt-radius-l); background: var(--gt-surface); box-shadow: var(--gt-shadow-float); }

@@ -35,6 +35,19 @@ COLORS = {
     "var(--gt-accent-strong)": ["#1471f6", "#2172f8", "#1c70e9", "#2375eb", "#2176f1", "#253dbe", "#4158d1", "#558ab7"],
     "var(--gt-accent-soft)": ["#edf3fc", "#eff5ff", "#e2eaf6", "#d6e9ff", "#bed4f4", "#9ed4ff"],
 }
+# 흰 바탕, 회색 글자, 옅은 선도 토큰으로 바꾼다. 그래야 바탕에 색이 돌거나 어두운 화면에서 흰 상자와 묻힌 글자가 남지 않는다.
+# 값은 (이 밝기 이상, 바꿀 이름)이고 밝은 쪽부터 본다. None 은 그대로 둔다: 어두운 바탕과 그 위의 밝은 글자는 짝이라 함께 남겨야 한다
+NEUTRALS = {
+    "color": [(0xd0, None), (0x60, "--gt-ink-2"), (0, "--gt-ink")],
+    "background": [(0xfa, "--gt-raised"), (0xf0, "--gt-surface-2"), (0xd8, "--gt-surface-3"), (0, None)],
+    "border": [(0xfa, "--gt-raised"), (0x98, "--gt-line"), (0x60, "--gt-line-strong"), (0, "--gt-ink")],
+}
+NEUTRAL_SPREAD = 20  # 빨강·초록·파랑의 차이가 이보다 작으면 회색으로 본다
+RULE = re.compile(r"\{([^{}]*)\}")
+PAINT = re.compile(r"(?<![\w-])(color|background|border)((?:-(?:top|right|bottom|left))?(?:-color)?\s*:)([^;]*)", re.I)
+HEX = re.compile(r"#(?:[0-9a-f]{6}|[0-9a-f]{3})\b", re.I)
+WHITE_TEXT = re.compile(r"(?<![\w-])(color\s*:\s*)#fff(?:fff)?\b", re.I)
+ON_ACCENT = re.compile(r"background[\w-]*\s*:[^;]*var\(--gt-accent(?:-strong)?\)")
 NO_LINK = "0"
 STYLE_ORDER = 100  # 스킨의 스타일(0~20)보다 뒤에 온다
 
@@ -70,7 +83,8 @@ def patch_head_sub(text: str) -> str:
     meta = (
         "// 반응형: 화면 하나로 모든 폭을 보여 준다\n"
         "echo '<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">'.PHP_EOL;\n"
-        "echo '<meta name=\"format-detection\" content=\"telephone=no\">'.PHP_EOL;\n\n"
+        "echo '<meta name=\"format-detection\" content=\"telephone=no\">'.PHP_EOL;\n"
+        "include G5_THEME_PATH.'/inc/theme.head.php'; // 밝은 화면과 어두운 화면\n\n"
         "if($config['cf_add_meta'])"
     )
     text = replace_once(text, "if($config['cf_add_meta'])", meta, "head.sub.php 의 cf_add_meta")
@@ -95,7 +109,23 @@ def recolor(css: str) -> str:
     for variable, colors in COLORS.items():
         for color in colors:
             css = re.sub(rf"{color}\b", variable, css, flags=re.I)
-    return css
+    return RULE.sub(lambda rule: "{" + recolor_rule(rule[1]) + "}", css)
+
+
+def recolor_rule(body: str) -> str:
+    """규칙 하나의 무채색을 바꾼다. 강조색 바탕 위의 흰 글자는 강조색과 짝이 되는 이름으로 바꾼다."""
+    if ON_ACCENT.search(body):
+        body = WHITE_TEXT.sub(r"\1var(--gt-on-accent)", body)
+    return PAINT.sub(lambda m: m[1] + m[2] + HEX.sub(lambda color: neutral(m[1].lower(), color[0]), m[3]), body)
+
+
+def neutral(kind: str, color: str) -> str:
+    digits = color[1:] if len(color) == 7 else "".join(c * 2 for c in color[1:])
+    channels = [int(digits[i:i + 2], 16) for i in (0, 2, 4)]
+    if max(channels) - min(channels) > NEUTRAL_SPREAD:
+        return color
+    name = next(name for floor, name in NEUTRALS[kind] if sum(channels) / 3 >= floor)
+    return f"var({name})" if name else color
 
 
 def patch_readme(text: str, name: str, maker: str) -> str:

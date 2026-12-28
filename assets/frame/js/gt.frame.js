@@ -11,6 +11,24 @@
     return Array.prototype.slice.call((root || document).querySelectorAll(selector));
   }
 
+  // 밝은 화면과 어두운 화면. 처음 정하는 일은 head 안의 스크립트(inc/theme.head.php)가 한다
+  function setupMode() {
+    var root = document.documentElement;
+    var buttons = all('[data-gt-mode]');
+    function show() {
+      buttons.forEach(function (button) { button.setAttribute('aria-pressed', String(root.getAttribute('data-theme') === 'dark')); });
+    }
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var mode = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', mode);
+        try { localStorage.setItem('gt-mode', mode); } catch (error) { /* 저장을 막은 브라우저에서는 이 화면에서만 바뀐다 */ }
+        show();
+      });
+    });
+    show();
+  }
+
   function setupHeader() {
     var header = document.querySelector('[data-gt-header]');
     var mark = document.querySelector('[data-gt-top]');
@@ -272,6 +290,7 @@
   }
 
   function start() {
+    setupMode();
     setupHeader();
     setupMenus();
     setupDialogs();

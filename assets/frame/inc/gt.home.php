@@ -246,7 +246,12 @@ function gt_lazy($img)
 /** 편집기로 쓴 글에서 글자만 뽑아 줄인다. */
 function gt_plain($html, $length)
 {
-    $text = html_entity_decode(strip_tags(preg_replace('#<(br|/p|/div)[^>]*>#i', ' ', $html)), ENT_QUOTES, 'UTF-8');
+    return gt_cut(html_entity_decode(strip_tags(preg_replace('#<(br|/p|/div)[^>]*>#i', ' ', $html)), ENT_QUOTES, 'UTF-8'), $length);
+}
+
+/** 태그가 없는 글을 한 줄로 만들어 줄인다. */
+function gt_cut($text, $length)
+{
     $text = trim(preg_replace('/[\s\x{00a0}]+/u', ' ', $text));
     return mb_strlen($text, 'UTF-8') > $length ? mb_substr($text, 0, $length, 'UTF-8').'…' : $text;
 }

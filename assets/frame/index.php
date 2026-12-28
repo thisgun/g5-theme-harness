@@ -14,6 +14,11 @@ if (!empty($gt_config['sections'])) {
     return;
 }
 
+if (!empty($gt_config['feed'])) {
+    include G5_THEME_PATH.'/inc/feed.php';
+    return;
+}
+
 include_once(G5_THEME_PATH.'/head.php');
 
 // 지금 보는 사람이 읽을 수 있는 게시판만 보여 준다

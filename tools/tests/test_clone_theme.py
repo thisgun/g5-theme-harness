@@ -2,7 +2,7 @@ import json
 import re
 
 import pytest
-from clone_theme import CloneError, clone, frame_files, main
+from clone_theme import CloneError, clone, frame_files, main, recolor
 
 
 def tree(folder):
@@ -158,3 +158,27 @@ def test_the_header_line_joins_an_open_php_block(install):
 
     head = (clone(install, "my-theme", "내 테마", "") / "head.sub.php").read_text(encoding="utf-8")
     assert "}\ninclude G5_THEME_PATH.'/inc/login.head.php';" in head
+
+
+@pytest.mark.parametrize("before, after", [
+    (".a{color:#333;background:#fff}", ".a{color:var(--gt-ink);background:var(--gt-raised)}"),
+    (".a {color:#777}", ".a {color:var(--gt-ink-2)}"),
+    (".a{background:#f7f7f7 url(a.png) no-repeat}", ".a{background:var(--gt-surface-2) url(a.png) no-repeat}"),
+    (".a{border:1px solid #dde7e9;border-top-color:#383838}", ".a{border:1px solid var(--gt-line);border-top-color:var(--gt-ink)}"),
+    # 어두운 바탕과 그 위의 흰 글자는 짝이라 그대로 둔다
+    (".a{background:#000;color:#fff}", ".a{background:#000;color:#fff}"),
+    # 색이 있는 것과 투명도가 붙은 것, 그림자는 무채색이 아니다
+    (".a{color:#e8180d;background:#ffffff80;box-shadow:0 0 5px #ddd}", ".a{color:#e8180d;background:#ffffff80;box-shadow:0 0 5px #ddd}"),
+    # 강조색 단추의 흰 글자는 강조색이 밝아지는 어두운 화면에서 함께 바뀌어야 한다
+    ("@media print{.a{background:#3a8afd;color:#fff}}", "@media print{.a{background:var(--gt-accent);color:var(--gt-on-accent)}}"),
+    # 이름이 색처럼 보이는 선택자는 건드리지 않는다
+    ("#fff .color:hover{margin:0}", "#fff .color:hover{margin:0}"),
+])
+def test_turns_whites_and_grays_into_theme_colors(before, after):
+    assert recolor(before) == after
+
+
+def test_the_color_mode_is_decided_before_the_page_is_painted(install):
+    head = (clone(install, "my-theme", "내 테마", "") / "head.sub.php").read_text(encoding="utf-8")
+
+    assert head.index("inc/theme.head.php") < head.index("gt.tokens.css")

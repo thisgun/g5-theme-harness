@@ -1,9 +1,10 @@
 """미리보기나 실제 사이트를 브라우저로 열어 테마의 화면을 검사한다. 읽기만 한다. --cart 를 줄 때만 상품 하나를 담았다가 비운다.
 
-    python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--shots <폴더>] [--page <주소> ...]
+    python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--dark] [--shots <폴더>] [--page <주소> ...]
 
 홈, 게시판 목록·글, 갤러리 게시판, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
 첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을, 회원가입은 약관에 동의한 뒤의 화면을 열어 본다.
+어두운 화면이 있는 테마는 --dark 로 한 번 더 돌린다.
 쇼핑몰을 쓰지 않는 사이트는 --no-shop 으로 쇼핑몰 화면을 뺀다. 손님이 쓸 수 있는 게시판이면 글쓰기 화면도 본다(쓰지는 않는다).
 오류가 하나라도 있으면 1 로 끝난다.
 """
@@ -41,6 +42,7 @@ DISCOVER = [r"/shop/item\.php\?it_id=|/shop/(?!list-|type-)[^/?.]+$", r"/shop/li
 TITLES = "() => [...document.querySelectorAll('#sit_title, .bo_v_tit')].map(e => e.textContent.trim())"
 SEARCH = [(DISCOVER[3], "/bbs/search.php?sfl=wr_subject&stx="), (DISCOVER[0], "/shop/search.php?q=")]
 ITEM, LIST, BOARD, POST = DISCOVER
+SCHEME = "() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'"  # 지금 보고 있는 화면이 밝은 쪽인지
 MAX_PEEKS = 12  # 살 수 있는 상품, 읽을 수 있는 글, 갤러리 게시판을 찾느라 열어 보는 화면 수
 WORD = re.compile(r"[가-힣A-Za-z]{2,}")
 
@@ -226,7 +228,7 @@ def measure_phone_order(browser_page, base: str, theme: str, shots: Path | None)
     """휴대폰으로 열면 코어가 다른 주문서를 낸다. 같은 장바구니를 휴대폰인 것처럼 열어 잰다."""
     context = browser_page.context.browser.new_context(
         user_agent=PHONE_AGENT, viewport={"width": WIDTHS[-1], "height": HEIGHT}, is_mobile=True, has_touch=True,
-        reduced_motion="reduce", storage_state=browser_page.context.storage_state())
+        reduced_motion="reduce", storage_state=browser_page.context.storage_state(), color_scheme=browser_page.evaluate(SCHEME))
     try:
         phone = context.new_page()
         phone.goto(urljoin(base, "/shop/orderform.php"), wait_until="load")
@@ -430,13 +432,18 @@ def look_around(page, base: str, theme: str, extra: list[str], shots: Path | Non
     return findings, seen, skipped, hrefs
 
 
-def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool, shop: bool = True) -> tuple[list[Finding], int, list[str]]:
+def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool, shop: bool = True, dark: bool = False) -> tuple[list[Finding], int, list[str]]:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
         browser = play.chromium.launch()
         # 움직임을 줄이면 등장 전이라 숨은 내용 때문에 잘못 재지 않는다
-        page = browser.new_page(reduced_motion="reduce")
+        page = browser.new_page(reduced_motion="reduce", color_scheme="dark" if dark else "light")
+        if dark:
+            page.goto(base, wait_until="domcontentloaded")
+            if page.evaluate("() => document.documentElement.dataset.theme") != "dark":
+                browser.close()
+                return [Finding(ERROR, "dark", "/", "어두운 화면이 켜지지 않습니다. gt.config.php 의 color_mode 를 보세요")], 1, []
         findings, seen, skipped, hrefs = look_around(page, base, theme, extra, shots, only, shop)
         if cart:
             given = [p for p in extra if re.search(ITEM, p)]
@@ -455,12 +462,13 @@ def main(argv: list[str] | None = None) -> int:
     parts = parser.add_mutually_exclusive_group()
     parts.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
     parts.add_argument("--cart", action="store_true", help="상품 하나를 담아 장바구니와 주문서도 본다. 끝에 비운다(주문은 하지 않는다)")
+    parser.add_argument("--dark", action="store_true", help="어두운 화면으로 본다(gt.config.php 의 color_mode 를 켠 테마)")
     parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더")
     args = parser.parse_args(argv)
     use_utf8()
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
-    findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart, not args.no_shop)
+    findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart, not args.no_shop, args.dark)
     for f in sorted(findings, key=lambda f: f.level != ERROR):
         print(f"[{f.level}] {f.code}: {f.page} — {f.detail}")
     if skipped:

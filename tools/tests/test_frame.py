@@ -25,6 +25,7 @@ HTML = """<!doctype html><html lang="ko"><meta charset="utf-8"><style>{css}</sty
 <div id="p1">첫 묶음</div><div id="p2" hidden>둘째 묶음</div>
 <div class="gt-card"><button type="button" class="btn_cart" id="add">담기</button><div class="cart-layer"></div></div></main>
 <span data-gt-cart-count hidden>0</span>
+<button type="button" data-gt-mode id="mode" aria-pressed="false">어두운 화면</button>
 <button type="button" class="gt-up" data-gt-up hidden>위로</button>
 <script>{js}</script></body></html>"""
 
@@ -266,3 +267,13 @@ def test_a_link_to_a_place_on_this_page_closes_the_drawer(page):
     assert page.evaluate("document.querySelector('#gt-drawer').open")
     page.click("#inside")
     until(page, "!document.querySelector('#gt-drawer').open")
+
+
+def test_the_mode_button_turns_the_page_dark_and_back(page):
+    light = style(page, "body", "backgroundColor")
+    page.click("#mode")
+
+    assert page.get_attribute("#mode", "aria-pressed") == "true" and page.evaluate("document.documentElement.dataset.theme") == "dark"
+    assert style(page, "body", "backgroundColor") != light
+    page.click("#mode")
+    assert page.get_attribute("#mode", "aria-pressed") == "false" and style(page, "body", "backgroundColor") == light

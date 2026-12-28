@@ -26,7 +26,11 @@ from console import use_utf8
 ERROR, WARN = "오류", "주의"
 
 # 파일마다 꼭 남아 있어야 하는 것: (찾을 글, 없으면 무엇이 안 되는지)
-LOGIN_PARTS = {"head.sub.php": "inc/login.head.php", "tail.sub.php": "inc/login.tail.php"}
+CALLED_PARTS = [
+    ("head.sub.php", "inc/login.head.php", "로그인 화면에 머리와 꼬리가 나오지 않습니다"),
+    ("tail.sub.php", "inc/login.tail.php", "로그인 화면에 머리와 꼬리가 나오지 않습니다"),
+    ("head.sub.php", "inc/theme.head.php", "어두운 화면으로 바뀌지 않습니다"),
+]
 REQUIRED = {
     "head.sub.php": [
         ('name="viewport"', "휴대폰에서 PC 화면이 축소되어 나옵니다"),
@@ -80,10 +84,10 @@ def check_required(theme: Path) -> list[Finding]:
             continue
         text = read_text(theme / path)
         found += [Finding(ERROR, "missing-hook", path, f"{needle} 이(가) 없습니다. {why}") for needle, why in rules if needle not in text]
-    for path, part in LOGIN_PARTS.items():
-        # 로그인 틀이 없는 옛 테마는 빼고, 새 틀의 파일만 옮기고 부르는 줄을 빠뜨린 테마를 잡는다
+    for path, part, why in CALLED_PARTS:
+        # 그 파일이 없는 옛 테마는 빼고, 새 틀의 파일만 옮기고 부르는 줄을 빠뜨린 테마를 잡는다
         if (theme / part).is_file() and (theme / path).is_file() and part not in read_text(theme / path):
-            found.append(Finding(ERROR, "missing-hook", path, f"{part} 을(를) 부르지 않습니다. 로그인 화면에 머리와 꼬리가 나오지 않습니다"))
+            found.append(Finding(ERROR, "missing-hook", path, f"{part} 을(를) 부르지 않습니다. {why}"))
     return found
 
 

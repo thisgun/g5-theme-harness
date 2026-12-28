@@ -1,7 +1,7 @@
 <?php
 if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
 
-include_once(G5_THEME_PATH.'/gt.config.php');
+include G5_THEME_PATH.'/gt.config.php'; // include_once 로 읽으면 안 된다. theme.head.php 가 먼저 읽은 화면에서 설정이 비게 된다
 
 // 코어의 G5_SHOP_SKIN_PATH 는 관리자의 스킨 설정을 따라 테마 밖을 가리킬 수 있다. 홈의 스킨은 늘 테마 안에서 읽는다
 if (!defined('GT_SHOP_SKIN_PATH')) define('GT_SHOP_SKIN_PATH', G5_THEME_PATH.'/skin/shop/basic');
@@ -46,6 +46,37 @@ function gt_is_shop_page()
 function gt_home_url()
 {
     return gt_is_shop_page() ? G5_SHOP_URL.'/' : G5_URL.'/';
+}
+
+/** 맨 위 띠에서 오갈 커뮤니티와 쇼핑몰. 둘 중 하나라도 쓰지 않으면 비어 있다. */
+function gt_services()
+{
+    global $gt_config;
+
+    if (empty($gt_config['services']) || !gt_uses_shop() || (defined('G5_COMMUNITY_USE') && G5_COMMUNITY_USE === false)) return array();
+    $urls = array('community' => G5_URL.'/', 'shop' => G5_SHOP_URL.'/');
+    $services = array();
+    foreach ($gt_config['services'] as $id => $name) {
+        if (isset($urls[$id])) $services[] = array('name' => $name, 'url' => $urls[$id], 'current' => ($id === 'shop') === gt_is_shop_page());
+    }
+    return $services;
+}
+
+/** 커뮤니티 화면에 오른쪽 칸을 낼까. 입력하는 화면은 넓게 쓴다. */
+function gt_has_aside()
+{
+    global $gt_config;
+
+    return !empty($gt_config['aside']) && !gt_is_shop_page() && !gt_is_form_page();
+}
+
+/** 밝은 화면과 어두운 화면을 바꾸는 단추. 켜지 않았으면 빈 글자다. */
+function gt_mode_button($class = '')
+{
+    global $gt_config;
+
+    if (empty($gt_config['color_mode'])) return '';
+    return '<button type="button" class="gt-header__btn gt-mode'.($class ? ' '.$class : '').'" data-gt-mode aria-pressed="false">'.gt_icon('sun').gt_icon('moon').'<span class="gt-sr">어두운 화면</span></button>';
 }
 
 /** 관리자 「메뉴설정」의 메뉴. 항목: name, url, target, children */
@@ -205,12 +236,20 @@ function gt_page_link($co_id)
 /** 새 글을 보여 줄 게시판($key 는 gt.config.php 의 이름). 지금 보는 사람이 읽을 수 없거나 없는 게시판이면 빈 글자다. */
 function gt_news_board($key = 'news_board')
 {
-    global $gt_config, $member, $is_admin;
+    global $gt_config;
 
-    $table = preg_replace('/[^a-z0-9_]/i', '', isset($gt_config[$key]) ? $gt_config[$key] : '');
+    return gt_readable_board(isset($gt_config[$key]) ? $gt_config[$key] : '');
+}
+
+/** 게시판의 아이디. 지금 보는 사람이 볼 수 없거나 없는 게시판이면 빈 글자다. */
+function gt_readable_board($table)
+{
+    global $member, $is_admin;
+
+    $table = preg_replace('/[^a-z0-9_]/i', '', (string) $table);
     if ($table === '' || !function_exists('latest')) return '';
     $board = get_board_db($table, true);
-    if (empty($board['bo_table']) || $board['bo_list_level'] > $member['mb_level']) return '';
+    if (empty($board['bo_table']) || max($board['bo_list_level'], $board['bo_read_level']) > $member['mb_level'] || $board['bo_device'] === 'mobile') return '';
     if ($is_admin) return $table;
     // 본인확인이나 그룹 접근 권한이 있어야 보는 게시판의 제목과 사진을 첫 화면에 내지 않는다
     $group = get_group($board['gr_id'], true);
@@ -254,6 +293,8 @@ function gt_icon($name)
         'up'     => '<path d="M12 20V5M5.5 11.5L12 5l6.5 6.5"/>',
         'prev'   => '<path d="M15 5l-7 7 7 7"/>',
         'next'   => '<path d="M9 5l7 7-7 7"/>',
+        'sun'    => '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+        'moon'   => '<path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z"/>',
         'pause'  => '<path d="M9 6v12M15 6v12"/>',
         'play'   => '<path d="M8 5.5v13l10.5-6.5z"/>',
     );

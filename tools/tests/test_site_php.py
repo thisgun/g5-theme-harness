@@ -22,7 +22,7 @@ $is_member = $site['member']; $is_admin = $site['admin']; $member = array('mb_le
 $_SERVER['SCRIPT_NAME'] = $site['script'];
 function get_content_db($id) { global $site; return isset($site['pages'][$id]) ? array('co_id' => $id, 'co_html' => 1, 'co_subject' => $site['pages'][$id][0], 'co_content' => $site['pages'][$id][1]) : array(); }
 function conv_content($t, $html, $filter = true) { return preg_replace('#<script.*?</script>#s', '', $t); }
-function get_board_db($t) { return in_array($t, array('notice', 'photo', 'adult', 'club'), true) ? array('bo_table' => $t, 'bo_list_level' => 1, 'gr_id' => $t, 'bo_use_cert' => $t === 'adult' ? 'adult' : '') : array(); }
+function get_board_db($t) { return in_array($t, array('notice', 'photo', 'adult', 'club'), true) ? array('bo_table' => $t, 'bo_list_level' => 1, 'bo_read_level' => $t === 'photo' && !empty($GLOBALS['site']['closed']) ? 2 : 1, 'bo_device' => 'both', 'gr_id' => $t, 'bo_use_cert' => $t === 'adult' ? 'adult' : '') : array(); }
 function get_group($id) { return array('gr_id' => $id, 'gr_use_access' => $id === 'club' ? 1 : 0); }
 function latest($skin, $table, $rows, $len) { return '<b>'.$skin.':'.$table.'</b>'; }
 function get_pretty_url($a, $b = '') { return '/'.$a.'/'.$b; } function get_text($t) { return htmlspecialchars($t, ENT_QUOTES); }

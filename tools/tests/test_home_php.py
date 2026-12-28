@@ -312,8 +312,8 @@ def test_a_written_page_fills_in_the_shop_words_like_the_core(render):
 def test_the_home_order_takes_written_pages(render):
     path = render.folder / "shop/index.php"
     source = path.read_text(encoding="utf-8")
-    assert "'reviews')" in source
-    path.write_text(source.replace("'reviews')", "'@story', 'reviews')"), encoding="utf-8")
+    assert "'talk')" in source
+    path.write_text(source.replace("'talk')", "'@story', 'talk')"), encoding="utf-8")
 
     html = render(pages={"story": {"co_subject": "이야기", "co_content": "<p>본문</p>"}}, items=[item(1, 4)])
     assert html.index("gt-best") < html.index("gt-page-story")

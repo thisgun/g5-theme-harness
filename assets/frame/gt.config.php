@@ -28,7 +28,30 @@ $gt_config = array(
         'picks'   => array('name' => '골라 둔 상품', 'text' => ''),
         'reviews' => array('name' => '써 본 사람들의 후기', 'text' => '최근에 올라온 후기예요.'),
         'news'    => array('name' => '새 소식', 'text' => ''), // 쇼핑몰이 아닌 첫 화면의 news 구역
+        'talk'       => array('name' => '커뮤니티 이야기', 'text' => ''), // 아래 넷은 커뮤니티와 쇼핑몰을 함께 쓰는 사이트의 구역
+        'best_posts' => array('name' => '많이 본 글', 'text' => ''),
+        'faq'        => array('name' => '자주 묻는 질문', 'text' => ''),
+        'items'      => array('name' => '쇼핑몰 새 상품', 'text' => ''),
     ),
+
+    // 커뮤니티와 쇼핑몰을 함께 쓰는 사이트: 맨 위에 두 곳을 오가는 띠를 낸다. 비우면 나오지 않는다.
+    // 예) array('community' => '커뮤니티', 'shop' => '쇼핑몰')
+    'services' => array(),
+
+    // 커뮤니티 홈의 구역과 순서: '게시판 아이디' => '모양'. 비우면 게시판마다 최신 글을 낸다.
+    // 모양: list 최신 글, photo 사진 격자, best 많이 본 글, faq 자주 묻는 질문, items 쇼핑몰 새 상품. 모양 이름은 inc/feed/ 의 파일 이름이다.
+    // best, faq, items 는 게시판이 아니므로 앞에는 모양과 같은 이름을 적는다. list 와 best, faq 는 반 줄, photo 와 items 는 한 줄을 쓴다.
+    // 예) array('best' => 'best', 'notice' => 'list', 'free' => 'list', 'faq' => 'faq', 'gallery' => 'photo', 'items' => 'items')
+    'feed' => array(),
+
+    // 커뮤니티 화면의 오른쪽 칸: login 로그인, comments 최근 댓글, popular 인기 검색어, poll 설문조사, visit 접속자. 비우면 칸이 없다.
+    'aside' => array(),
+
+    // 쇼핑몰 홈의 talk 구역에 새 글을 보여 줄 게시판(셋까지). 위의 services 를 켜야 나온다
+    'talk_boards' => array(),
+
+    // 밝은 화면과 어두운 화면을 바꾸는 단추. 처음에는 보는 사람의 기기 설정을 따른다. 색은 css/gt.tokens.css 의 data-theme="dark" 에서 정한다.
+    'color_mode' => false,
 
     // 쇼핑몰이 아닌 첫 화면의 구역과 순서: '내용관리 문서의 아이디' => '모양'. 비우면 게시판마다 최신 글을 낸다.
     // 모양: hero 큰 그림, hours 시간표와 오늘 상태, list 항목, steps 순서, people 사람, news 새 글, contact 문의, place 오시는 길, page 글과 사진.

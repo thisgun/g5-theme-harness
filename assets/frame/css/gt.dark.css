@@ -1,0 +1,19 @@
+/* 어두운 화면에서만 쓰는 스타일. gt.config.php 의 color_mode 를 켠 테마만 읽는다. 색은 gt.tokens.css 의 data-theme="dark" 에서 정한다. */
+
+/* 기기는 어둡고 밝은 화면을 고른 사람: 이 줄이 없으면 입력 칸의 글자가 기기를 따라 하얗게 된다 */
+:root[data-theme="light"] { color-scheme: light; }
+
+/* 편집기로 쓴 글에 박힌 검은 글자와 흰 바탕을 걷어 낸다. 바탕색을 함께 고른 글은 쓴 사람의 뜻대로 둔다 */
+:root[data-theme="dark"] :is(#bo_v_con, #sit_inf_explan, #ctt_con, #faq_con) [style*="color"]:not([style*="background"]):is([style*="color:#000" i], [style*="color: #000" i], [style*="color:#111" i], [style*="color: #111" i], [style*="color:#222" i], [style*="color: #222" i], [style*="color:#333" i], [style*="color: #333" i], [style*="color:black" i], [style*="color: black" i], [style*="rgb(0, 0, 0)"], [style*="rgb(0,0,0)"], [style*="rgb(34, 34, 34)"], [style*="rgb(51, 51, 51)"]) { color: inherit !important; }
+:root[data-theme="dark"] :is(#bo_v_con, #sit_inf_explan, #ctt_con, #faq_con) :is([style*="background-color:#fff;" i], [style$="background-color:#fff" i], [style*="background-color:#ffffff;" i], [style$="background-color:#ffffff" i], [style*="background-color:white;" i], [style$="background-color:white" i], [style*="background-color:rgb(255,255,255);" i], [style$="background-color:rgb(255,255,255)" i], [style*="background-color:rgb(255, 255, 255);" i], [style$="background-color:rgb(255, 255, 255)" i], [style*="background-color: #fff;" i], [style$="background-color: #fff" i], [style*="background-color: #ffffff;" i], [style$="background-color: #ffffff" i], [style*="background-color: white;" i], [style$="background-color: white" i], [style*="background-color: rgb(255,255,255);" i], [style$="background-color: rgb(255,255,255)" i], [style*="background-color: rgb(255, 255, 255);" i], [style$="background-color: rgb(255, 255, 255)" i]) { background-color: transparent !important; color: inherit !important; }
+
+/* 원본 스킨의 그림에는 흰 바탕이 박혀 있다. 그림만 든 자리는 뒤집어 바탕을 지우고, 글자가 함께 있는 자리는 화살표를 새로 그린다 */
+:root[data-theme="dark"] .cmt_btn .cmt_more,
+:root[data-theme="dark"] :is(#siblings_prev, #siblings_next)::after { filter: invert(1); mix-blend-mode: screen; }
+:root[data-theme="dark"] :is(.sit_option, .sit_side_option, .sct_cartop) select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23a9b0ab' stroke-width='2'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] #sit_rel .bx-prev { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' fill='none' stroke='%23a9b0ab' stroke-width='2'%3E%3Cpath d='M7.5 1l-6 6 6 6'/%3E%3C/svg%3E"); }
+:root[data-theme="dark"] #sit_rel .bx-next { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14' fill='none' stroke='%23a9b0ab' stroke-width='2'%3E%3Cpath d='M1.5 1l6 6-6 6'/%3E%3C/svg%3E"); }
+
+/* 강조색이 밝아지므로 그 위의 흰 체크 표시를 어둡게 그린다. 켜지 않은 칸의 흰 바탕도 걷어 낸다 */
+:root[data-theme="dark"] :is(.chk_box, .fregister_agree, .member_cert_refresh_agree) input[type="checkbox"] + label span { background-color: var(--gt-raised); }
+:root[data-theme="dark"] :is(.chk_box, .fregister_agree, .member_cert_refresh_agree) input[type="checkbox"]:checked + label span { background-color: var(--gt-accent); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='9' fill='none' stroke='%23111412' stroke-width='2'%3E%3Cpath d='M1 4.5l3.5 3.5L11 1'/%3E%3C/svg%3E"); }

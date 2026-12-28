@@ -11,7 +11,7 @@ img { max-width: 100%; }
 .gt-skip { position: fixed; top: 8px; left: 8px; z-index: 200; padding: 10px 16px; background: var(--gt-ink); color: var(--gt-surface); border-radius: var(--gt-radius); transform: translateY(-200%); }
 .gt-skip:focus { transform: none; }
 .gt-top-mark { position: absolute; top: 0; left: 0; width: 1px; height: 8px; }
-:where(.gt-header, .gt-main--home, .gt-footer, .gt-drawer, .gt-search, .gt-up) :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+:where(.gt-switch, .gt-header, .gt-main--home, .gt-aside, .gt-footer, .gt-drawer, .gt-search, .gt-up) :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* 단추 */
 .gt-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 1px solid var(--gt-ink); border-radius: 999px; color: var(--gt-ink); font-size: 15px; font-weight: 700; transition: background-color var(--gt-fast), color var(--gt-fast), border-color var(--gt-fast); }
@@ -43,6 +43,27 @@ img { max-width: 100%; }
 @media (max-width: 1023px) { .gt-band:not(:has(.gt-band__notice)) { display: none; } } /* 안내 문구가 없으면 빈 띠만 남는다 */
 @media (min-width: 1024px) { .gt-band__in { justify-content: space-between; } .gt-band__links { display: flex; gap: 20px; margin-left: auto; } }
 
+/* 커뮤니티와 쇼핑몰을 오가는 띠(gt.config.php 의 services) */
+.gt-switch { border-bottom: 1px solid var(--gt-line); background: var(--gt-surface); font-size: 13px; }
+.gt-switch__in { display: flex; align-items: center; max-width: calc(var(--gt-wide) + var(--gt-gutter) * 2); min-height: 44px; margin: 0 auto; padding: 0 var(--gt-gutter); }
+.gt-switch ul { display: flex; }
+.gt-switch a { display: flex; align-items: center; min-height: 44px; color: var(--gt-ink-2); white-space: nowrap; }
+.gt-switch a:hover { color: var(--gt-ink); }
+.gt-switch__tabs { gap: 22px; }
+.gt-switch__tabs a { position: relative; font-size: 14px; font-weight: 600; }
+.gt-switch__tabs [aria-current] { color: var(--gt-ink); font-weight: 800; }
+.gt-switch__tabs [aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--gt-fill); }
+.gt-switch__links { gap: 20px; margin-left: auto; }
+@media (max-width: 1023px) { .gt-switch .gt-switch__links { display: none; } .gt-switch .gt-mode { margin-left: auto; } }
+
+/* 밝은 화면과 어두운 화면 */
+.gt-mode { margin: 0 -10px 0 8px; color: inherit; }
+.gt-mode .gt-icon { width: 20px; height: 20px; }
+.gt-mode .gt-icon + .gt-icon, [data-theme="dark"] .gt-mode .gt-icon { display: none; }
+[data-theme="dark"] .gt-mode .gt-icon + .gt-icon { display: block; }
+.gt-mode--bar { margin: 0; }
+@media (max-width: 1023px) { .gt-mode--bar { display: none; } }
+
 /* 머리 */
 .gt-header { position: sticky; top: 0; z-index: 100; height: var(--gt-header-h); background: color-mix(in srgb, var(--gt-surface) 96%, transparent); color: var(--gt-ink); border-bottom: 1px solid var(--gt-line); transition: background-color 240ms, border-color 240ms, box-shadow 240ms; }
 .gt-header.is-stuck { box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--gt-ink) 50%, transparent); }
@@ -54,7 +75,7 @@ img { max-width: 100%; }
 .gt-header__btn { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: 50%; cursor: pointer; }
 .gt-header__menu { margin-left: -10px; }
 .gt-header__tools { display: flex; justify-content: flex-end; margin-right: -10px; }
-.gt-header__count { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--gt-sale); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.gt-header__count { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--gt-sale); color: var(--gt-on-sale); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .gt-header__count[hidden] { display: none; }
 .gt-header__btn { transition: background-color var(--gt-fast); }
 @media (hover: hover) { .gt-header__btn:hover { background: color-mix(in srgb, currentColor 7%, transparent); } }
@@ -224,4 +245,4 @@ img { max-width: 100%; }
   .gt-drawer[open] { animation: none; }
   .gt-header, .gt-sub, .gt-mega, .gt-card__img img { transition: none; }
 }
-@media print { .gt-header, .gt-up, .gt-bar, .gt-drawer, .gt-search { display: none; } }
+@media print { .gt-switch, .gt-aside, .gt-header, .gt-up, .gt-bar, .gt-drawer, .gt-search { display: none; } }

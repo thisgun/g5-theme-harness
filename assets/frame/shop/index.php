@@ -22,7 +22,7 @@ echo $gt_hero;
 
 $gt_types = gt_shop_types();
 // 구역의 순서. @ 로 시작하는 것은 내용관리의 문서다(inc/home/page.php). 예) '@story'
-foreach (array('quick', 'benefits', 'best', 'picks', 'sale', 'new', 'reviews') as $gt_section) {
+foreach (array('quick', 'benefits', 'best', 'picks', 'sale', 'new', 'reviews', 'talk') as $gt_section) {
     $gt_page_id = ltrim($gt_section, '@');
     include G5_THEME_PATH.'/inc/home/'.($gt_page_id === $gt_section ? $gt_section : 'page').'.php';
 }

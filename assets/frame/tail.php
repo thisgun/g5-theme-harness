@@ -10,5 +10,9 @@ if (G5_COMMUNITY_USE === false && gt_uses_shop()) {
 ?>
 </main>
 <?php
+if (defined('GT_ASIDE')) {
+    include G5_THEME_PATH.'/inc/aside.php';
+    echo '</div>';
+}
 include_once(G5_THEME_PATH.'/inc/footer.php');
 include_once(G5_THEME_PATH.'/tail.sub.php');
