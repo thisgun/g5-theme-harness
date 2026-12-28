@@ -141,3 +141,14 @@
 .sv_wrap .sv a { display: block !important; width: 124px; padding: 4px 14px !important; border: 0; color: var(--gt-ink) !important; font-weight: 400; line-height: 30px; }
 .sv_wrap .sv a:hover { background: var(--gt-surface-2); }
 .new_win .win_ul .selected a { color: var(--gt-on-accent); }
+
+/* 새 글 표시: 원본은 옅은 풀색 바탕에 풀색 글자라 보이지 않는다 */
+#container .new_icon { background: var(--gt-accent-soft); color: var(--gt-accent); }
+#container .cert_desc { color: var(--gt-ink-2); }
+
+/* 원본에 남은 파란색: 첨부파일 링크, 고른 라디오 */
+#container #bo_v_file a { color: var(--gt-accent); }
+:is(#container, .new_win) .chk_box input[type="radio"]:checked + label { color: var(--gt-ink); }
+:is(#container, .new_win) .chk_box input[type="radio"]:checked + label span::before { background: var(--gt-accent); }
+/* 새글 화면의 그룹과 게시판 이름표 */
+#container #fnewlist :is(.td_group, .td_board) a { background: var(--gt-surface-2); color: var(--gt-ink-2); }

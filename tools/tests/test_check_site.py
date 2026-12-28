@@ -6,7 +6,7 @@ from conftest import FRAME
 from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, search_pages, widths_for
 from check_site import PHP_ERROR
 
-CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "overlap": [], "covered": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
+CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "weak": [], "overlap": [], "covered": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "stretched": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
 
 
 def codes(**changes):
@@ -22,6 +22,8 @@ def test_judges_each_problem():
     assert codes(wide=["div.a 12px"]) == {(WARN, "cut-off")}
     assert codes(squeezed=["td 「안녕하세요」"]) == {(ERROR, "squeezed")}
     assert codes(faint=["strong 「62,000」"]) == {(ERROR, "faint")}
+    assert codes(weak=["dt 「연락처」 2.4"]) == {(WARN, "weak")}
+    assert codes(stretched=["img.a 90×225"]) == {(ERROR, "stretched")}
     assert codes(overlap=["h2 「쿠폰」 ↔ p 「안내」"]) == {(ERROR, "overlap")}
     assert codes(covered=["p 「상품 이름」 ← button#cart"]) == {(ERROR, "covered")}
     assert codes(broken=["th 「전화번호」"]) == {(WARN, "broken")}
@@ -88,6 +90,30 @@ def test_measures_text_that_melts_into_its_background(browser):
     page.close()
 
     assert [text.split()[0] for text in seen["faint"]] == ["strong#melted"]
+
+
+def test_measures_text_that_is_only_hard_to_read(browser):
+    seen = measure(browser, '<div style="background: #161f1b"><p id="menu" style="color: #465168">쿠폰</p><p style="color: #a9b0ab">안내</p><i style="color: #465168">★</i></div>')
+
+    assert seen["faint"] == []
+    assert [text.split()[0] for text in seen["weak"]] == ["p#menu"]
+
+
+def test_text_kept_only_for_screen_readers_is_not_measured(browser):
+    seen = measure(browser, """<div style="position: absolute; width: 1px; height: 1px; overflow: hidden">관리자님 로그인 중 <a id="out">로그아웃하기</a></div>
+        <table style="position: absolute; clip-path: inset(50%); width: 20px"><tr><th style="width: 20px; word-break: break-all">배송지정보</th></tr></table>""")
+
+    assert seen["squeezed"] == []
+
+
+def test_measures_a_picture_pulled_out_of_shape(browser):
+    picture = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    drawing = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'/%3E"  # 스스로 비율을 지켜 그려진다
+    seen = measure(browser, f"""<img id="pulled" alt="" src="{picture}" style="width: 90px; height: 225px"><img alt="" src="{picture}" style="width: 90px; height: 92px">
+        <img alt="" src="{picture}" style="width: 90px; height: 225px; object-fit: cover">
+        <img alt="" src="{picture}" style="box-sizing: content-box; width: 100px; height: 100px; padding: 0 30px"><img alt="" src="{drawing}" style="width: 90px; height: 225px">""")
+
+    assert seen["stretched"] == ["img#pulled 90×225"]
 
 
 def test_searches_for_words_that_exist_so_the_result_list_is_seen():

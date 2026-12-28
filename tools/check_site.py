@@ -4,7 +4,7 @@
 
 홈, 게시판 목록·글, 갤러리 게시판, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
 첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을, 회원가입은 약관에 동의한 뒤의 화면을 열어 본다.
-어두운 화면이 있는 테마는 --dark 로 한 번 더 돌린다.
+어두운 화면이 있는 테마는 --dark 로 한 번 더 돌린다. 로그인해야 보이는 화면은 check_member.py 가 본다.
 쇼핑몰을 쓰지 않는 사이트는 --no-shop 으로 쇼핑몰 화면을 뺀다. 손님이 쓸 수 있는 게시판이면 글쓰기 화면도 본다(쓰지는 않는다).
 오류가 하나라도 있으면 1 로 끝난다.
 """
@@ -21,6 +21,8 @@ from console import use_utf8
 
 WIDTHS = (1440, 768, 375)
 MIDDLE_WIDTHS = (1280, 1024)  # 머리의 메뉴와 첫 화면의 격자가 바뀌는 폭. 첫 화면에서만 더 본다
+WINDOW_WIDTHS = (640, 375)  # 코어가 작은 새 창으로 여는 화면
+WINDOW = re.compile(r"^/(?:bbs/(?:memo|point|scrap|profile|formmail)|shop/(?:coupon\.|orderaddress|item(?:use|qa)form))")
 HEIGHT = 900
 SETTLE_MS = 250
 ADD_TIMEOUT_MS = 8000
@@ -69,6 +71,10 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(ERROR, "squeezed", where, f"글이 좁은 칸에 세로로 눌렸습니다: {', '.join(seen['squeezed'])}"))
     if seen["faint"]:
         found.append(Finding(ERROR, "faint", where, f"글자색이 바탕색과 거의 같아 읽히지 않습니다: {', '.join(seen['faint'])}"))
+    if seen["weak"]:
+        found.append(Finding(WARN, "weak", where, f"글자가 흐려 읽기 어렵습니다(명암비 3 미만): {', '.join(seen['weak'])}"))
+    if seen["stretched"]:
+        found.append(Finding(ERROR, "stretched", where, f"사진의 비율이 찌그러졌습니다: {', '.join(seen['stretched'])}"))
     if seen["overlap"]:
         found.append(Finding(ERROR, "overlap", where, f"글 위에 글이 겹쳤습니다: {', '.join(seen['overlap'])}"))
     if seen["covered"]:
@@ -140,6 +146,8 @@ def page_path(text: str) -> str:
 
 
 def widths_for(path: str) -> tuple[int, ...]:
+    if WINDOW.search(path):
+        return WINDOW_WIDTHS
     return tuple(sorted({*WIDTHS, *MIDDLE_WIDTHS}, reverse=True)) if path in ("/", "/shop/") else WIDTHS
 
 
@@ -432,6 +440,13 @@ def look_around(page, base: str, theme: str, extra: list[str], shots: Path | Non
     return findings, seen, skipped, hrefs
 
 
+def not_dark(browser_page) -> list[Finding]:
+    """어두운 화면으로 보기로 했는데 지금 화면이 밝으면 그 지적을 낸다."""
+    if browser_page.evaluate("() => document.documentElement.dataset.theme") == "dark":
+        return []
+    return [Finding(ERROR, "dark", "/", "어두운 화면이 켜지지 않습니다. gt.config.php 의 color_mode 를 보세요")]
+
+
 def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool, shop: bool = True, dark: bool = False) -> tuple[list[Finding], int, list[str]]:
     from playwright.sync_api import sync_playwright
 
@@ -441,9 +456,9 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
         page = browser.new_page(reduced_motion="reduce", color_scheme="dark" if dark else "light")
         if dark:
             page.goto(base, wait_until="domcontentloaded")
-            if page.evaluate("() => document.documentElement.dataset.theme") != "dark":
+            if light := not_dark(page):
                 browser.close()
-                return [Finding(ERROR, "dark", "/", "어두운 화면이 켜지지 않습니다. gt.config.php 의 color_mode 를 보세요")], 1, []
+                return light, 1, []
         findings, seen, skipped, hrefs = look_around(page, base, theme, extra, shots, only, shop)
         if cart:
             given = [p for p in extra if re.search(ITEM, p)]
@@ -451,6 +466,17 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
             findings += visit_cart(page, base, item, theme, shots) if item else [Finding(WARN, "cart", "/shop/", "상품 화면을 찾지 못했습니다")]
         browser.close()
     return findings, len(seen), skipped
+
+
+def report(findings: list[Finding], count: int, skipped: list[str], why: str) -> int:
+    """결과를 적고 끝낼 때의 값을 낸다. 오류가 있으면 1 이다."""
+    for f in sorted(findings, key=lambda f: f.level != ERROR):
+        print(f"[{f.level}] {f.code}: {f.page} — {f.detail}")
+    if skipped:
+        print(f"건너뜀({why}): {', '.join(skipped)}")
+    errors = sum(f.level == ERROR for f in findings)
+    print(f"화면 {count}개, 오류 {errors}, 주의 {len(findings) - errors}")
+    return 1 if errors else 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -469,13 +495,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
     findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart, not args.no_shop, args.dark)
-    for f in sorted(findings, key=lambda f: f.level != ERROR):
-        print(f"[{f.level}] {f.code}: {f.page} — {f.detail}")
-    if skipped:
-        print(f"건너뜀(이 사이트에 없는 화면): {', '.join(skipped)}")
-    errors = sum(f.level == ERROR for f in findings)
-    print(f"화면 {count}개, 오류 {errors}, 주의 {len(findings) - errors}")
-    return 1 if errors else 0
+    return report(findings, count, skipped, "이 사이트에 없는 화면")
 
 
 if __name__ == "__main__":

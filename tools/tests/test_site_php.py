@@ -28,7 +28,7 @@ function latest($skin, $table, $rows, $len) { return '<b>'.$skin.':'.$table.'</b
 function get_pretty_url($a, $b = '') { return '/'.$a.'/'.$b; } function get_text($t) { return htmlspecialchars($t, ENT_QUOTES); }
 function clean_xss_tags($t) { return $t; } function correct_goto_url($u) { return $u; } function get_menu_db() { return array(array('me_name' => '소개', 'me_link' => '/about', 'me_target' => 'self')); }
 function cut_str($t, $n) { return mb_substr($t, 0, $n); } function get_list_thumbnail($table, $id) { return array('src' => '/thumb/'.$id.'.jpg'); }
-function get_boxcart_datas_count() { return 0; } function add_stylesheet() {} function add_javascript() {}
+function get_boxcart_datas_count() { return 0; } function add_stylesheet($html) { $GLOBALS['sheets'][] = $html; } function add_javascript() {}
 function sql_query($q) { return null; } function sql_fetch_array($r) { return null; } function sql_fetch($q) { return null; } function sql_real_escape_string($t) { return $t; }
 function goto_url($u) { exit('[이동 '.$u.']'); }
 /** 코어의 alert() 처럼 함수 안에서 머리 파일을 읽는다. */
@@ -191,6 +191,17 @@ def test_boards_that_ask_for_more_than_a_level_stay_off_the_home(render):
 
 def test_the_footer_works_without_the_theme_header(render):
     assert "<footer" in render("include 'tail.php';", community=False, settings={"use_shop": False})
+
+
+@pytest.mark.parametrize("site, loaded", [
+    ({"member": True}, True), ({"member": False}, False),
+    ({"member": False, "script": "/shop/orderinquiryview.php"}, True),  # 손님도 주문번호로 여는 화면
+])
+def test_styles_for_members_are_loaded_only_where_needed(render, site, loaded):
+    # 코어의 alert() 처럼 함수 안에서 읽어도 로그인한 것을 알아야 한다
+    html = render(code="$sheets = array(); (function () { include 'inc/theme.head.php'; })(); echo implode($sheets);", **site)
+
+    assert ("gt.member.css" in html) is loaded
 
 
 def test_steps_people_contact_and_place(render):

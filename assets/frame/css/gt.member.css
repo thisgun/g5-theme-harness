@@ -1,0 +1,130 @@
+/*
+ * 로그인한 사람이 보는 화면: 마이페이지, 주문 내역, 위시리스트, 1:1 문의, 쪽지·포인트·스크랩·쿠폰·배송지 창.
+ * 손님에게는 필요 없어 inc/theme.head.php 가 로그인했을 때(와 손님의 주문 상세에서)만 읽는다. 스킨 파일은 고치지 않는다.
+ */
+
+/* 마이페이지: 원본은 항목마다 다른 색의 알약을 쓴다. 숫자만 강조색으로 남긴다 */
+#container #smb_private a { background: none; color: var(--gt-ink); }
+#container #smb_private li i { color: var(--gt-ink-2); }
+#container #smb_private li a strong { max-width: none; padding: 0; border-radius: 0; background: none; color: var(--gt-accent); font-size: 14px; font-variant-numeric: tabular-nums; }
+#container #smb_private li a:hover { background: var(--gt-surface-2); color: var(--gt-accent); }
+body :is(#ol_after_private, #s_ol_after_private) li a:hover { color: var(--gt-accent); }
+body :is(#ol_after_private, #s_ol_after_private) a:hover strong { background: none; color: var(--gt-accent); }
+#container #smb_my_ov .op_area dt { color: var(--gt-ink-2); font-weight: 400; }
+#container #smb_my_ov .op_area dd { border-bottom: 0; overflow-wrap: anywhere; }
+#container .smb_my_more a { height: auto; padding: 0; background: none; color: var(--gt-ink-2); }
+#container #smb_ws_act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* 주문 상태: 끝난 단계일수록 진하다 */
+#container :is(.status_01, .status_02, .status_03, .status_04, .status_05, .status_06) { padding: 2px 8px; border-radius: var(--gt-radius-s); background: var(--gt-surface-2); color: var(--gt-ink); font-size: 13px; white-space: nowrap; }
+#container :is(.status_02, .status_03, .status_04) { background: var(--gt-accent-soft); color: var(--gt-accent); }
+#container .status_05 { background: var(--gt-fill); color: var(--gt-on-fill); }
+#container .status_06 { color: var(--gt-ink-2); text-decoration: line-through; }
+#container :is(#sod_v, #smb_my_od) :is(th, td) { white-space: nowrap; }
+
+/* 주문 상세: 합계 */
+#container #sod_fin_no { border-color: var(--gt-line); }
+#container #sod_bsk_tot2 li.sod_fin_tot { border-color: var(--gt-line); background: var(--gt-accent-soft); }
+#container #sod_bsk_tot2 li.sod_fin_tot span { color: var(--gt-ink); }
+
+/* 위시리스트: 원본은 칸과 사진의 폭이 고정이라 좁은 화면에서 밀리고 사진이 찌그러진다 */
+#container #sod_ws .list_02 ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; margin: 0; }
+#container #sod_ws .list_02 ul::after { content: none; }
+#container #sod_ws .list_02 li { float: none; width: auto; margin: 0; padding: 0; border: 0; background: none; }
+#container #sod_ws .list_02 li.empty_table { grid-column: 1 / -1; padding: 56px 0; }
+#container #sod_ws .sod_ws_img { width: auto; }
+#container #sod_ws .sod_ws_img img { display: block; width: 100%; height: auto; aspect-ratio: 1; border-radius: var(--gt-radius); object-fit: cover; }
+#container #sod_ws .wish_info { height: auto; padding: 0 36px 0 28px; border: 0; }
+#container #sod_ws .wish_info .wish_del { background: none; font-size: 16px; }
+#container #sod_ws .wish_info .wish_del:hover { background: none; color: var(--gt-ink); }
+#container #sod_ws_act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+@media (min-width: 768px) { #container #sod_ws .list_02 ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 20px; } }
+@media (min-width: 1024px) { #container #sod_ws .list_02 ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 44px 24px; } }
+
+/* 1:1 문의 */
+#container #bo_list :is(.txt_rdy, .txt_done) { height: 26px; padding: 0 8px; border-radius: var(--gt-radius-s); background: var(--gt-surface-2); color: var(--gt-ink); font-size: 13px; font-weight: 600; line-height: 26px; white-space: nowrap; }
+#container #bo_list .txt_done { background: var(--gt-accent-soft); color: var(--gt-accent); }
+#container #bo_w .chk_box label.frm_info { padding-left: 26px; color: var(--gt-ink-2); }
+#container #bo_v_ans h2 span { border-color: var(--gt-line); }
+@media (max-width: 767px) {
+  #container #bo_v_info:has(> #bo_v_top) { padding-right: 112px; } /* 오른쪽 위에 떠 있는 단추의 자리 */
+}
+
+/* 작은 창: 쪽지, 포인트, 스크랩, 쿠폰, 프로필, 메일, 배송지 */
+.new_win .win_ul li:not(.selected) a { color: var(--gt-ink-2); }
+.new_win .win_ul li a { border-color: var(--gt-line); }
+.new_win .win_desc { border-radius: var(--gt-radius-s); padding: 12px 16px; background: var(--gt-surface-2); color: var(--gt-ink-2); line-height: 1.6; }
+.new_win .win_desc::after { content: none; }
+#memo_list .memo_list li { display: flex; padding-right: 56px; }
+#memo_list .memo_list li::after { content: none; }
+#memo_list .memo_list li:is(.empty_li, .empty_table) { justify-content: center; padding-right: 15px; }
+#memo_list .memo_li { float: none; }
+#memo_list .profile_big_img { flex: none; }
+#memo_list .memo_li.memo_name { flex: 1; min-width: 0; }
+#memo_list .memo_preview a { margin-right: 0; padding-top: 6px; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+#memo_list .memo_list .no_read { border-color: var(--gt-raised); box-shadow: none; }
+#point .point_all { border-color: var(--gt-line); color: var(--gt-ink); }
+#point .point_all li, #point .point_all .full_li { border-color: var(--gt-line); }
+#point .point_all .full_li { display: flex; justify-content: space-between; align-items: center; border-bottom: 0; }
+#point .point_all li span { float: none; color: var(--gt-ink); }
+#point .point_list .point_use .point_num { color: var(--gt-ink-2); }
+#coupon .cou_target { background: var(--gt-accent-soft); color: var(--gt-accent); }
+#scrap .scrap_cate { padding: 3px 6px; color: var(--gt-ink-2); }
+#profile section, #profile section h2 { color: var(--gt-ink); }
+#profile table td { word-break: keep-all; }
+@media (max-width: 480px) { #profile table tr { display: grid; grid-template-columns: 110px minmax(0, 1fr); } }
+#formmail .frm_info { color: var(--gt-ink-2); }
+
+/* 배송지 창의 단추 */
+#sod_addr .td_mng .sel_address { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
+#sod_addr .default_lb { border-color: var(--gt-line); color: var(--gt-ink); }
+#sod_addr input[type="radio"]:checked + .default_lb { border-color: var(--gt-accent); background: var(--gt-accent-soft); color: var(--gt-accent); }
+
+/* 주문한 상품: 장바구니처럼 좁은 화면에서는 상품마다 사진·이름 한 줄과 이름표 붙은 숫자들로 편다 */
+@media (max-width: 1023px) {
+  #container #sod_fin_list .tbl_wrap table { display: block; min-width: 0; }
+  #container #sod_fin_list tbody { display: block; }
+  #container #sod_fin_list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #container #sod_fin_list tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; padding: 16px 0; border-bottom: 1px solid var(--gt-line); }
+  #container #sod_fin_list tbody td { display: flex; justify-content: space-between; align-items: center; width: auto; height: auto; padding: 5px 0; border: 0; background: none; font-size: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+  #container #sod_fin_list tbody .td_prd { display: block; grid-column: 1 / -1; min-height: 72px; margin-bottom: 8px; padding: 0 0 0 72px; text-align: left; }
+  #container #sod_fin_list .td_prd .sod_img { top: 0; left: 0; }
+  #container #sod_fin_list .td_prd .sod_name { word-break: keep-all; }
+  #container #sod_fin_list tbody td::before { color: var(--gt-ink-2); font-size: 13px; }
+  /* 이름표는 표 머리의 순서와 같다 */
+  #sod_fin_list td:nth-child(2)::before { content: "수량"; }
+  #sod_fin_list td:nth-child(3)::before { content: "판매가"; }
+  #sod_fin_list td:nth-child(4)::before { content: "포인트"; }
+  #sod_fin_list td:nth-child(5)::before { content: "배송비"; }
+  #sod_fin_list td:nth-child(6)::before { content: "소계"; }
+  #sod_fin_list td:nth-child(7)::before { content: "상태"; }
+}
+
+/* 휴대폰: 주문 목록은 주문마다 번호와 상태 한 줄, 그 아래 날짜와 금액으로 편다. 배송지도 한 곳씩 편다 */
+@media (max-width: 767px) {
+  #container :is(#sod_v, #smb_my_od) table:not(:has(.empty_table)) { display: block; min-width: 0; }
+  #container :is(#sod_v, #smb_my_od) table:not(:has(.empty_table)) tbody { display: block; }
+  #container :is(#sod_v, #smb_my_od) table:not(:has(.empty_table)) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #container :is(#sod_v, #smb_my_od) tr:not(:has(.empty_table, th)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 24px; padding: 16px 0; border-bottom: 1px solid var(--gt-line); }
+  #container :is(#sod_v, #smb_my_od) td:not(.empty_table) { display: flex; justify-content: space-between; align-items: center; width: auto; height: auto; padding: 3px 0; border: 0; background: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+  #container :is(#sod_v, #smb_my_od) td:first-child:not(.empty_table) { grid-area: 1 / 1; font-size: 15px; font-weight: 700; }
+  #container :is(#sod_v, #smb_my_od) td:nth-child(7) { grid-area: 1 / 2; justify-content: flex-end; }
+  #container :is(#sod_v, #smb_my_od) td:nth-child(2) { grid-column: 1 / -1; color: var(--gt-ink-2); }
+  #container :is(#sod_v, #smb_my_od) td::before { color: var(--gt-ink-2); font-size: 13px; }
+  :is(#sod_v, #smb_my_od) td:nth-child(3)::before { content: "상품수"; }
+  :is(#sod_v, #smb_my_od) td:nth-child(4)::before { content: "주문금액"; }
+  :is(#sod_v, #smb_my_od) td:nth-child(5)::before { content: "입금액"; }
+  :is(#sod_v, #smb_my_od) td:nth-child(6)::before { content: "미입금액"; }
+
+  #sod_addr .tbl_wrap { margin: 0 20px 24px; }
+  #sod_addr :is(table, tbody, tr) { display: block; }
+  #sod_addr thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #sod_addr tbody tr { padding: 16px 0; border-bottom: 1px solid var(--gt-line); }
+  #sod_addr tbody td { display: block; width: auto; height: auto; padding: 4px 0; border: 0; background: none; text-align: left; word-break: keep-all; }
+  #sod_addr .td_sbj { display: flex !important; align-items: center; gap: 8px; }
+  #sod_addr .td_sbj .chk_box { flex: none; width: 24px; height: 17px; }
+  #sod_addr .td_sbj .frm_input { flex: 1; width: auto; max-width: none; min-width: 0; height: 40px; }
+  #sod_addr .td_name { font-weight: 700; }
+  #sod_addr tbody .td_mng { display: flex; gap: 8px; padding: 10px 0 4px; }
+  #sod_addr .td_mng .mng_btn { width: auto; height: 36px; margin: 0; padding: 0 12px; line-height: 34px; }
+}

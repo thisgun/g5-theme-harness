@@ -143,7 +143,7 @@
 /* 표: 게시판 목록은 한 줄을 제목과 정보 두 줄로 접고, 나머지 표는 표만 옆으로 민다 */
 #container .tbl_wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 @media (max-width: 767px) {
-  #container :is(#sod_inquiry, #sod_v, #scp_list, #smb_my_od) .tbl_wrap table:not(:has(.empty_table)), #container .tbl_wrap:not(#bo_list .tbl_wrap, #sod_bsk_list .tbl_wrap, #sod_list .tbl_wrap, #sod_bsk .tbl_wrap, .od_prd_list) table:has(th + th + th + th):not(:has(.empty_table)) { min-width: 640px; }
+  #container #scp_list .tbl_wrap table:not(:has(.empty_table)), #container .tbl_wrap:not(#bo_list .tbl_wrap, #sod_v .tbl_wrap, #smb_my_od .tbl_wrap, #sod_fin_list .tbl_wrap, #sod_bsk_list .tbl_wrap, #sod_list .tbl_wrap, #sod_bsk .tbl_wrap, .od_prd_list) table:has(th + th + th + th):not(:has(.empty_table)) { min-width: 640px; }
   #container #bo_list .tbl_wrap :is(table, tbody) { display: block; }
   #container #bo_list .tbl_wrap thead { display: none; }
   #container #bo_list .tbl_wrap tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 14px 0; border-bottom: 1px solid var(--gt-line); background: none; }

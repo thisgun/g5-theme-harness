@@ -31,6 +31,7 @@ python tools/preview.py <설치 폴더> acme-shop --php <php 실행 파일>
 # 3. 검사
 python tools/check_theme.py <설치 폴더> acme-shop --php <php 실행 파일>
 python tools/check_site.py http://127.0.0.1:8750 --theme acme-shop --cart
+G5_ID=<아이디> G5_PW=<비밀번호> python tools/check_member.py http://127.0.0.1:8750 --theme acme-shop
 ```
 
 > **주의:** 미리보기는 화면만 다르고 DB는 실제 사이트와 같습니다. 미리보기에서 쓴 글과 넣은 주문은 진짜로 남습니다. 로컬 설치본에서 쓰세요. `--cart`는 상품 하나를 장바구니에 담았다가 비웁니다(주문은 하지 않습니다). 쇼핑몰이 아닌 사이트는 `--cart` 대신 `--no-shop`을 씁니다. 어두운 화면을 켠 테마는 `--dark`를 붙여 한 번 더 검사합니다.
@@ -61,6 +62,7 @@ python tools/upgrade_theme.py undo <설치 폴더> acme-shop    # 되돌릴 때
 | `tools/theme_image.py` | 관리자 「테마설정」 목록에 나올 대표 그림(`screenshot.png`)을 첫 화면으로 찍기 |
 | `tools/check_theme.py` | 파일 검사: 코어가 기대하는 자리, 라이선스, 로컬 주소, 명조, PHP 문법, 관리자 테마 목록이 읽는 정보, 원본이 바뀐 파일 |
 | `tools/check_site.py` | 화면 검사: 주요 화면(회원가입 입력과 글쓰기도 열어 보기만 한다)을 세 폭(첫 화면은 다섯 폭)으로 열어 가로 넘침, 눌리거나 겹치거나 가려지거나 상자 밖으로 나온 글, 바탕에 묻힌 글자, 테마에 없는 색, 깨진 그림, 글꼴, PHP·스크립트 오류를 본다 |
+| `tools/check_member.py` | 로그인한 화면 검사: 마이페이지, 주문 내역, 위시리스트, 1:1 문의, 정보 수정과 쪽지·포인트·배송지 같은 작은 창을 같은 방법으로 본다. 로그인 정보는 환경 변수로만 받고, 저장하거나 보내지 않는다 |
 | `tools/tests/` | 도구와 틀의 시험(`python -m pytest tools/tests`). `pip install pytest pillow playwright`가 필요합니다. Playwright나 PHP가 없으면 그것을 쓰는 시험은 건너뜁니다 |
 
 ## 라이선스

@@ -2,8 +2,18 @@
 () => {
   const view = document.documentElement.clientWidth;
   const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
+  // 화면 읽기 프로그램에만 들려주려고 1px 로 접거나 잘라 낸 글. 화면에는 없다
+  const folded = new Map();
+  const tucked = e => {
+    if (!e || e === document.body) return false;
+    if (!folded.has(e)) {
+      const s = getComputedStyle(e), r = e.getBoundingClientRect();
+      folded.set(e, s.clipPath === 'inset(50%)' || (s.overflowX !== 'visible' && s.position === 'absolute' && r.width <= 1 && r.height <= 1) || tucked(e.parentElement));
+    }
+    return folded.get(e);
+  };
   // checkVisibility: 닫힌 <details> 의 내용은 크기가 있어도 화면에 없다
-  const shown = e => { if (!e.checkVisibility()) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1; };
+  const shown = e => { if (!e.checkVisibility()) return false; if (tucked(e)) return false; const s = getComputedStyle(e), r = e.getBoundingClientRect(); return s.visibility !== 'hidden' && s.display !== 'none' && r.width > 1 && r.height > 1; };
   const clipped = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { if (getComputedStyle(p).overflowX !== 'visible') return true; } return false; };
   const wide = [...document.body.querySelectorAll('*')].filter(e => shown(e) && e.getBoundingClientRect().right > view + 1 && !clipped(e));
   const outer = wide.filter(e => !wide.includes(e.parentElement));
@@ -46,13 +56,24 @@
     }
     return [255, 255, 255, 1];
   };
-  const faint = [...document.body.querySelectorAll('*')].filter(e => {
-    if (!shown(e) || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(e.tagName) || e.closest('svg, :disabled')) return false;
-    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) return false;
+  const contrast = new Map();
+  for (const e of document.body.querySelectorAll('*')) {
+    if (!shown(e) || /^(SCRIPT|STYLE|NOSCRIPT|OPTION)$/.test(e.tagName) || e.closest('svg, :disabled')) continue;
+    if (![...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) continue;
     const box = e.getBoundingClientRect(), ink = rgb(getComputedStyle(e).color), back = backdrop(e);
-    if (!ink || !back || media.some(m => m.left < box.right && m.right > box.left && m.top < box.bottom && m.bottom > box.top)) return false;
+    if (!ink || !back || media.some(m => m.left < box.right && m.right > box.left && m.top < box.bottom && m.bottom > box.top)) continue;
     const [a, b] = [light(ink.slice(0, 3).map((v, i) => v * ink[3] + back[i] * (1 - ink[3]))), light(back.slice(0, 3))];
-    return (Math.max(a, b) + .05) / (Math.min(a, b) + .05) < 1.7;
+    contrast.set(e, (Math.max(a, b) + .05) / (Math.min(a, b) + .05));
+  }
+  const between = (low, high) => [...contrast].filter(([, ratio]) => ratio >= low && ratio < high);
+  const lettered = e => [...e.childNodes].some(n => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent)); // 별점의 ★ 같은 모양은 글이 아니다
+  // 폭과 높이를 따로 못박아 찌그러진 사진. 잘라서 맞춘 것(object-fit)은 괜찮다
+  // SVG 는 상자가 달라도 스스로 비율을 지켜 그려지므로 뺀다
+  const stretched = [...document.images].filter(i => {
+    const s = getComputedStyle(i);
+    if (!shown(i) || !i.naturalWidth || !i.naturalHeight || s.objectFit !== 'fill' || /^data:image\/svg|\.svg([?#]|$)/i.test(i.currentSrc)) return false;
+    const [w, h] = [i.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), i.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)];
+    return Math.min(w, h) >= 24 && Math.abs(Math.log((w / h) / (i.naturalWidth / i.naturalHeight))) > Math.log(1.15);
   });
   // 화면에 실제로 칠해지는 글줄과 그림. 잘려서 보이지 않는 부분은 뺀다
   const paints = c => { const v = rgb(c); return !!v && v[3] > 0; };
@@ -191,7 +212,9 @@
     overflow: document.documentElement.scrollWidth - view,
     wide: outer.slice(0, 6).map(e => name(e) + ' ' + Math.round(e.getBoundingClientRect().right - view) + 'px'),
     squeezed: squeezed.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
-    faint: faint.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    faint: between(0, 1.7).slice(0, 4).map(([e]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    weak: between(1.7, 3).filter(([e]) => lettered(e)).slice(0, 4).map(([e, ratio]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」 ' + ratio.toFixed(1)),
+    stretched: stretched.slice(0, 4).map(i => name(i) + ' ' + i.clientWidth + '×' + i.clientHeight),
     overlap: [...overlap.values()].slice(0, 4),
     covered: [...covered.values()].slice(0, 4),
     broken: [...broken.values()].slice(0, 4),
