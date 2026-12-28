@@ -37,6 +37,25 @@ def test_new_rule_comes_before_the_theme_rules():
     assert ".b { color: red; }" in merged.text
 
 
+OWN = "\n/* 테마 */\n.b { top: 1px; }\n@media (min-width: 9px) {\n  .b { top: 2px; }\n  .b { left: 0; }\n}\n"
+
+
+def test_rules_both_sides_added_at_the_same_place_are_both_kept():
+    """읽을 수 없는 모양(여러 줄짜리 @media, 같은 선택자 두 번)이어도 서로 더하기만 했으면 정할 것이 없다."""
+    old, added = ".a { top: 0; }\n", "\n/* 틀 */\n.new { color: red; }\n"
+    merged = merge(old + OWN, old, old + added)
+
+    assert (merged.text, merged.conflicts) == (old + added + OWN, 0)
+
+
+@pytest.mark.parametrize("added", ["  top: 1px;\n", ".new { left: 0;\n", "@import 'a.css';\n"])
+def test_pieces_that_are_not_whole_rules_are_left_to_people(added):
+    old = ".a {\n}\n"
+    merged = merge(old.replace("{\n", "{\n" + OWN), old, old.replace("{\n", "{\n" + added))
+
+    assert merged.conflicts == 1
+
+
 def test_rule_removed_by_the_theme_stays_removed_and_is_told():
     merged = merge(".a { top: 1px; }\n", ".a { top: 0; }\n.b { color: blue; }\n", ".a { top: 0; }\n.b { color: green; }\n")
     assert (merged.text, merged.conflicts) == (".a { top: 1px; }\n", 0)

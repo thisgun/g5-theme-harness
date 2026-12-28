@@ -152,3 +152,5 @@
 :is(#container, .new_win) .chk_box input[type="radio"]:checked + label span::before { background: var(--gt-accent); }
 /* 새글 화면의 그룹과 게시판 이름표 */
 #container #fnewlist :is(.td_group, .td_board) a { background: var(--gt-surface-2); color: var(--gt-ink-2); }
+/* 원본의 옅은 회색 글씨. 회색을 토큰으로 바꾸지 않던 때 복제한 테마에는 값 그대로 남아 있다 */
+#container :is(.bo_v_file_cnt, .bo_v_link_cnt, .no_coupon), #container #sit_use h4 :is(span, strong) { color: var(--gt-ink-2); }

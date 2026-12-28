@@ -150,7 +150,18 @@ def settle_hunk(mine: str, old: str, new: str, is_style: bool, inside: bool, mov
             return None
         return merge_rules(*rules)
     except UnreadableError:
-        return None
+        only_added = not bare_old and is_whole_rules(mine) and is_whole_rules(new)
+        return (new + mine, []) if only_added else None  # 테마의 규칙이 뒤라야 같은 곳에서 이긴다
+
+
+def is_whole_rules(text: str) -> bool:
+    """처음부터 끝까지 온전한 규칙만 있는 스타일인가. 규칙의 속성 몇 줄이나 괄호 한쪽은 아니다."""
+    depth = 0
+    for mark in re.findall(r"[{};]", STYLE_COMMENT.sub(" ", text)):
+        depth += {"{": 1, "}": -1, ";": 0}[mark]
+        if depth < 0 or mark == ";" and depth == 0:
+            return False
+    return depth == 0 and "}" in text
 
 
 def moved_rules(old: str, new: str) -> set[str]:

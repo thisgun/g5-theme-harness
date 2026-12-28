@@ -12,6 +12,7 @@ body :is(#ol_after_private, #s_ol_after_private) li a:hover { color: var(--gt-ac
 body :is(#ol_after_private, #s_ol_after_private) a:hover strong { background: none; color: var(--gt-accent); }
 #container #smb_my_ov .op_area dt { color: var(--gt-ink-2); font-weight: 400; }
 #container #smb_my_ov .op_area dd { border-bottom: 0; overflow-wrap: anywhere; }
+#container .withdrawal { color: var(--gt-ink-2); }
 #container .smb_my_more a { height: auto; padding: 0; background: none; color: var(--gt-ink-2); }
 #container #smb_ws_act { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 
@@ -69,7 +70,9 @@ body :is(#ol_after_private, #s_ol_after_private) a:hover strong { background: no
 #point .point_all li span { float: none; color: var(--gt-ink); }
 #point .point_list .point_use .point_num { color: var(--gt-ink-2); }
 #coupon .cou_target { background: var(--gt-accent-soft); color: var(--gt-accent); }
-#scrap .scrap_cate { padding: 3px 6px; color: var(--gt-ink-2); }
+#scrap .scrap_cate { padding: 3px 6px; background: var(--gt-surface-2); color: var(--gt-ink-2); }
+.new_win :is(.pg_page, .frm_info) { color: var(--gt-ink-2); }
+#profile th { white-space: nowrap; }
 #profile section, #profile section h2 { color: var(--gt-ink); }
 #profile table td { word-break: keep-all; }
 @media (max-width: 480px) { #profile table tr { display: grid; grid-template-columns: 110px minmax(0, 1fr); } }
