@@ -488,11 +488,12 @@ def test_opens_a_board_group_named_only_in_the_new_posts_filter(browser):
 
 
 GROUP_ORIGINAL = """.latest_wr::after {content: ""; display: block; clear: both} .lt_wr {width: 32%} .lat {position: relative; background: #fff}
-.lat .lat_title {display: block; line-height: 45px} .lat .lt_more {position: absolute; top: 11px; right: 0} .lat .lt_cmt {background: #e9eff5; color: #3a8afd}"""
+.lat .lat_title {display: block; line-height: 45px} .lat .lt_more {position: absolute; top: 11px; right: 0} .lat .lt_cmt {background: #e9eff5; color: #3a8afd}
+.lat li .fa-lock {color: #4f818c; background: #cbe3e8; border: 1px solid #cbe3e8}"""
 
 
 def test_boards_of_a_group_have_room_on_a_phone(browser):
-    one = '<div style="float:left;{}" class="lt_wr"><div class="lat"><h2 class="lat_title"><a href="#">자유게시판</a></h2><ul><li><a href="#">글 제목</a> <span class="lt_cmt">3</span></li></ul><a href="#" class="lt_more">더보기</a></div></div>'
+    one = '<div style="float:left;{}" class="lt_wr"><div class="lat"><h2 class="lat_title"><a href="#">자유게시판</a></h2><ul><li><i class="fa fa-lock"></i><a href="#">글 제목</a> <span class="lt_cmt">3</span></li></ul><a href="#" class="lt_more">더보기</a></div></div>'
     body = '<div class="latest_wr">' + one.format("") + one.format("margin-left:2%") * 2 + one.format("") + "</div>"
     page = browser.new_page(viewport={"width": 375, "height": 800})
     page.set_content(framed(body, GROUP_ORIGINAL))
@@ -500,9 +501,10 @@ def test_boards_of_a_group_have_room_on_a_phone(browser):
     phone = page.evaluate(boxes)
     page.set_viewport_size({"width": 1280, "height": 800})
     wide = page.evaluate(boxes)
-    badge = page.evaluate("getComputedStyle(document.querySelector('.lt_cmt')).backgroundColor")
+    badge, lock, box = page.evaluate("['.lt_cmt', '.fa-lock', '.lat'].map(s => getComputedStyle(document.querySelector(s)).backgroundColor)")
     page.close()
 
     assert len({left for left, _, _ in phone}) == 1 and min(width for _, _, width in phone) > 300
     assert len({top for _, top, _ in wide[:3]}) == 1 and wide[3][0] == wide[0][0] and len({width for _, _, width in wide}) == 1
-    assert badge != "rgb(233, 239, 245)"
+    assert badge != "rgb(233, 239, 245)" and lock != "rgb(203, 227, 232)"
+    assert box == "rgb(251, 249, 244)"  # 테마의 --gt-raised. 먼저 복제한 테마의 스킨에는 흰색이 박혀 있다

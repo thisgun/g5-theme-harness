@@ -1,12 +1,13 @@
 """이미 만든 테마에 새 틀(assets/frame)을 얹는다. 테마가 고친 것은 지키고, 틀이 고친 것을 받는다.
 
     python tools/upgrade_theme.py plan  <설치 폴더> <테마 폴더 이름>              합친 결과를 작업 폴더에만 만든다
-    python tools/upgrade_theme.py apply <설치 폴더> <테마 폴더 이름> [--as 이름]   검사하고 테마에 넣는다
+    python tools/upgrade_theme.py apply <설치 폴더> <테마 폴더 이름> --as <이름>   테마를 그 이름으로 복사한 것에 넣는다
+    python tools/upgrade_theme.py apply <설치 폴더> <테마 폴더 이름> --site <주소>  검사하고 테마에 넣는다
     python tools/upgrade_theme.py undo  <설치 폴더> <테마 폴더 이름>              넣기 전으로 되돌린다
 
 - 작업 폴더(기본 `_workspace/upgrade/<테마>`)의 `before/` 는 테마의 사본, `ready/` 는 넣을 파일이다.
 - 충돌 표시가 남은 파일은 `ready/` 에서 고친다. `conflicts.txt` 에 틀이 실제로 바꾼 줄만 모아 둔다. 넣지 않을 파일은 `ready/` 에서 지우고, 테마의 다른 파일도 고쳐야 하면 `ready/` 에 넣는다.
-- `--as` 는 테마를 그 이름으로 복사한 것에 넣는다. 사이트에 켜져 있는 테마를 먼저 시험할 때 쓴다.
+- `--site` 는 실제 사이트의 주소다. 첫 화면을 열어 지금 켜진 테마를 본다. 켜진 테마에는 같은 것을 넣은 사본(`--as`)이 있을 때만 넣는다.
 - 옛 틀은 복제할 때 `origin.json` 에 적어 둔 것을 이 저장소의 기록에서 꺼낸다. 적혀 있지 않은 테마는 `--from <커밋>` 으로 알려 준다.
 """
 from __future__ import annotations
@@ -24,12 +25,14 @@ import clone_theme
 import merge_frame
 from clone_theme import ORIGIN_FILE, SOURCE, THEME_ID, write_text
 from console import use_utf8
+from live_theme import LiveThemeError, look_at
 from merge_frame import decode, encode
 
 WORK = Path(__file__).resolve().parent.parent / "_workspace" / "upgrade"
 PLAN_FILE = "plan.json"
 CONFLICT_FILE = "conflicts.txt"
 FRAME_KEY = "frame"
+COPY_KEY = "copy"  # 마지막으로 만든 사본의 폴더 이름
 WORKERS = 8
 
 
@@ -256,7 +259,24 @@ def lint(php: str, folder: Path, paths: list[str]) -> list[str]:
     return [f"PHP 문법 오류: {path}" for path, result in zip(paths, done) if result.returncode]
 
 
-def apply(folder: Path, work: Path, copy_name: str, php: str | None) -> list[str]:
+def refuse_live(folder: Path, work: Path, before: dict[str, bytes], after: dict[str, bytes], site: str) -> None:
+    """켜진 테마면 같은 것을 넣은 사본이 있어야 지나간다. 켜졌는지 알 수 없어도 멈춘다."""
+    if not site:
+        raise UpgradeError("지금 켜진 테마인지 확인해야 합니다. 실제 사이트의 주소를 --site 로 알려 주세요. 사본에 먼저 넣으려면 --as 를 쓰세요")
+    live = look_at(site)
+    style = next((path for path in sorted(before) if path.startswith("css/") and path.endswith(".css")), None)
+    if not style or not live.serves(f"theme/{folder.name}/{style}", before[style]):
+        raise UpgradeError(f"이 설치 폴더의 사이트가 아닙니다. {site} 에서 이 테마의 파일을 찾지 못했습니다: theme/{folder.name}/{style or 'css/'}")
+    if folder.name not in live.themes:
+        return
+    copy_name = json.loads((work / PLAN_FILE).read_text(encoding="utf-8")).get(COPY_KEY, "")
+    copy = folder.with_name(copy_name) if copy_name else None
+    if not copy or not copy.is_dir():
+        raise UpgradeError(f"지금 사이트에 켜져 있는 테마입니다: {folder.name}\n--as {folder.name}-next 로 사본에 먼저 넣고, 미리보기로 검사한 뒤 다시 하세요. 그 이름의 옛 사본이 있으면 먼저 지우세요")
+    refuse_changed(files_in(copy), [after], f"사본({copy_name})이 지금 넣을 것과 달라 멈췄습니다. 사본을 지우고 --as 로 다시 만들어 검사하세요")
+
+
+def apply(folder: Path, work: Path, copy_name: str, php: str | None, site: str) -> list[str]:
     if not php:
         raise UpgradeError("PHP 를 찾지 못해 문법을 검사할 수 없습니다. 그 사이트가 쓰는 php 실행 파일을 --php 로 알려 주세요")
     before, after = read_plan(folder, work)
@@ -281,7 +301,10 @@ def apply(folder: Path, work: Path, copy_name: str, php: str | None) -> list[str
             building.rename(target)
         finally:
             shutil.rmtree(building, ignore_errors=True)
+        planned = json.loads((work / PLAN_FILE).read_text(encoding="utf-8")) | {COPY_KEY: copy_name}
+        write_text(work / PLAN_FILE, json.dumps(planned, ensure_ascii=False, indent=1) + "\n")
     else:
+        refuse_live(folder, work, before, after, site)
         try:
             write_changes(folder, before, after)
         except BaseException:
@@ -320,6 +343,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--work", type=Path, help="작업 폴더. 비우면 _workspace/upgrade/<테마>")
     parser.add_argument("--from", dest="commit", default="", help="plan: 옛 틀의 커밋")
     parser.add_argument("--as", dest="copy_name", default="", help="apply: 테마를 이 이름으로 복사한 것에 넣는다")
+    parser.add_argument("--site", default="", help="apply: 실제 사이트의 주소. 켜진 테마인지 본다")
     parser.add_argument("--php", help="apply: 문법을 검사할 php 실행 파일")
     args = parser.parse_args(argv)
     use_utf8()
@@ -329,10 +353,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "plan":
             lines = plan(folder, work, args.commit)
         elif args.command == "apply":
-            lines = apply(folder, work, args.copy_name, find_php(args.php))
+            lines = apply(folder, work, args.copy_name, find_php(args.php), args.site)
         else:
             lines = undo(folder, work)
-    except UpgradeError as error:
+    except (UpgradeError, LiveThemeError) as error:
         print(error, file=sys.stderr)
         return 1
     print("\n".join(lines))

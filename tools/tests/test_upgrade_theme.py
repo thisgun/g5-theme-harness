@@ -2,6 +2,7 @@
 import json
 import shutil
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 
@@ -26,6 +27,8 @@ class Bench:
 
     def __init__(self, install, root):
         self.install, self.repo, self.work = install, root / "repo", root / "work"
+        self.live = {"basic"}  # 사이트에 켜져 있는 테마
+        self.site_folder = install  # 그 사이트의 설치 폴더
         self.frame = self.repo / "assets" / "frame"
 
     @property
@@ -47,7 +50,21 @@ class Bench:
         target.write_bytes(text.encode())
 
     def run(self, command, *args):
+        """넣을 때는 사이트 주소를 준다. 사본에 넣을 때는 필요 없다."""
+        if command == "apply" and "--as" not in args:
+            args = ("--site", "http://site.test", *args)
+        return self.run_plain(command, *args)
+
+    def run_plain(self, command, *args):
         return upgrade_theme.main([command, str(self.install), THEME, "--work", str(self.work), *args])
+
+    def look_at(self, site):
+        """사이트를 대신한다. 켜진 테마와, 그 사이트의 폴더에 같은 파일이 있는지를 낸다."""
+        def serves(path, data):
+            file = self.site_folder / path
+            return file.is_file() and file.read_bytes() == data
+
+        return SimpleNamespace(themes=self.live, serves=serves)
 
     def ready(self, path):
         return self.work / "ready" / path
@@ -65,6 +82,7 @@ def bench(install, tmp_path, monkeypatch):
     monkeypatch.setattr(clone_theme, "FRAME", made.frame)
     monkeypatch.setattr(upgrade_theme, "find_php", lambda given: "php")
     monkeypatch.setattr(upgrade_theme, "lint", lambda *_: [])
+    monkeypatch.setattr(upgrade_theme, "look_at", made.look_at)
     clone_theme.clone(install, THEME, "아크메", "")
     return made
 
@@ -209,6 +227,7 @@ def test_theme_changed_after_the_plan_is_not_overwritten(bench, capsys):
 
 
 def test_copy_is_made_for_a_live_theme(bench):
+    bench.live = {THEME}
     bench.put("css/gt.a.css", CSS.replace("top: 0", "top: 1px"))
     before = tree(bench.theme)
     bench.run("plan")
@@ -218,6 +237,42 @@ def test_copy_is_made_for_a_live_theme(bench):
     assert bench.run("apply", "--as", "acme-next") == 1  # 있는 폴더는 덮어쓰지 않는다
     assert bench.run("apply") == 0
     assert tree(bench.theme) == tree(bench.install / "theme/acme-next")
+
+
+def test_a_live_theme_is_not_touched_before_a_copy_is_seen(bench, capsys):
+    bench.live = {THEME}
+    bench.put("css/gt.a.css", CSS.replace("top: 0", "top: 1px"))
+    before = tree(bench.theme)
+    bench.run("plan")
+    assert bench.run("apply") == 1 and f"--as {THEME}-next" in capsys.readouterr().err
+    assert bench.run("apply", "--as", "acme-next") == 0
+    # 사본을 본 뒤에 넣을 것을 고쳤으면 그 사본은 본 것이 아니다
+    bench.ready("css/gt.a.css").write_bytes(CSS.replace("top: 0", "top: 2px").encode())
+    assert bench.run("apply") == 1 and "css/gt.a.css" in capsys.readouterr().err
+    shutil.rmtree(bench.install / "theme/acme-next")
+    assert bench.run("apply") == 1
+    assert tree(bench.theme) == before
+
+
+def test_the_live_theme_must_be_known(bench, capsys, tmp_path):
+    bench.put("css/gt.a.css", CSS.replace("top: 0", "top: 1px"))
+    before = tree(bench.theme)
+    bench.run("plan")
+    assert bench.run_plain("apply") == 1 and "--site" in capsys.readouterr().err
+    bench.site_folder = tmp_path  # 똑같이 basic 을 쓰는 다른 설치본의 주소
+    assert bench.run("apply") == 1 and "이 설치 폴더의 사이트가 아닙니다" in capsys.readouterr().err
+    bench.site_folder = bench.install
+    assert tree(bench.theme) == before
+    bench.live = set()  # 테마를 쓰지 않는 사이트
+    assert bench.run("apply") == 0
+
+
+def test_a_live_theme_can_be_put_back_at_once(bench):
+    bench.put("css/gt.a.css", CSS.replace("top: 0", "top: 1px"))
+    before = tree(bench.theme)
+    bench.run("plan"), bench.run("apply")
+    bench.live = {THEME}
+    assert bench.run_plain("undo") == 0 and tree(bench.theme) == before
 
 
 def test_undo_brings_the_theme_back(bench):
@@ -317,7 +372,7 @@ def test_a_plan_for_another_theme_is_refused(bench, capsys):
     clone_theme.clone(bench.install, "other", "다른 테마", "")
     bench.put("css/gt.a.css", CSS.replace("top: 0", "top: 1px"))
     bench.run("plan")
-    assert upgrade_theme.main(["apply", str(bench.install), "other", "--work", str(bench.work)]) == 1
+    assert upgrade_theme.main(["apply", str(bench.install), "other", "--site", "http://site.test", "--work", str(bench.work)]) == 1
     assert THEME in capsys.readouterr().err
 
 

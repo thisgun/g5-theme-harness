@@ -237,5 +237,6 @@ G5PreviewWrapper::$theme = (string) getenv('G5_PREVIEW_THEME');
 G5PreviewWrapper::$target = $g5_preview_root.'/common.php';
 chdir(dirname($g5_preview_found[0]));
 unset($g5_preview_root, $g5_preview_path, $g5_preview_found, $g5_preview_short);
+header('X-G5-Preview: 1'); // 실제 사이트로 잘못 읽지 않게 한다(tools/live_theme.py)
 G5PreviewWrapper::on();
 require $_SERVER['SCRIPT_FILENAME'];

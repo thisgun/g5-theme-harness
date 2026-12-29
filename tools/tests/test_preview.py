@@ -10,6 +10,7 @@ import urllib.request
 
 import pytest
 from clone_theme import clone
+from live_theme import LiveThemeError, look_at
 from preview import HOST, command, fixed_domain, problem_with
 
 PHP = shutil.which("php")
@@ -36,6 +37,7 @@ def served(install):
         except urllib.error.HTTPError as error:
             return error.code, error.read().decode()
 
+    get.address = f"http://{HOST}:{port}/"
     for _ in range(100):
         try:
             socket.create_connection((HOST, port), timeout=0.2).close()
@@ -57,6 +59,13 @@ def test_shows_the_new_theme_without_touching_the_core(served):
     assert get("/shop/")[1] == "shop my-theme /shop/index.php"
     assert get("/shop/index.php?a=1")[0] == 200
     assert hashlib.sha256((install / "common.php").read_bytes()).hexdigest() == before
+
+
+def test_says_that_it_is_a_preview(served):
+    # 켜진 테마를 물을 때(upgrade_theme.py --site) 미리보기를 실제 사이트로 잘못 읽지 않게 한다
+    _, get = served
+    with pytest.raises(LiveThemeError, match="미리보기"):
+        look_at(get.address)
 
 
 def test_serves_files_but_not_private_ones(served):

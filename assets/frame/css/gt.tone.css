@@ -106,7 +106,7 @@
 #container :is(.sit_use_li_title, .review_detail, .sqa_con_btn button):hover { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
 #container :is(#siblings_prev, #siblings_next, .sps_dl dd, .sqa_dl dd, .bo_cnt, .gall_date, .gall_view, .if_date, .sct_basic, #sct_location .fa) { color: var(--gt-ink-2); }
 #container .sit_use_dl .sit_use_tit { color: var(--gt-ink) !important; } /* 원본이 !important 로 검정을 박았다 */
-#container .bo_tit :is(.fa-lock, .fa-link, .fa-download) { border: 0; background: var(--gt-surface-2); color: var(--gt-ink-2); }
+#container :is(.bo_tit, .lt_wr) :is(.fa-lock, .fa-link, .fa-download) { border: 0; background: var(--gt-surface-2); color: var(--gt-ink-2); }
 #container #bo_gall .gall_option strong { background: var(--gt-raised); color: var(--gt-ink-2); box-shadow: none; }
 #container .sct_40 .list-10-btn .sct_cart { border: 1px solid var(--gt-line-strong); border-radius: var(--gt-radius-pill); background: none; color: var(--gt-ink); }
 #container .sct_40 .list-10-btn .sct_cart:hover { border-color: var(--gt-fill); background: var(--gt-fill); color: var(--gt-on-fill); }
@@ -144,7 +144,10 @@
 
 /* 새 글 표시: 원본은 옅은 풀색 바탕에 풀색 글자라 보이지 않는다 */
 #container .new_icon { background: var(--gt-accent-soft); color: var(--gt-accent); }
-/* 게시판 그룹 화면의 댓글 수 */
+/* 게시판 그룹 화면: 목록의 바탕, 제목, 줄, 댓글 수 */
+#container .lt_wr .lat { background: var(--gt-raised); }
+#container .lt_wr .lat_title a { color: var(--gt-ink); }
+#container .lt_wr .lat li { border-color: var(--gt-line); }
 #container .lt_wr .lt_cmt { background: var(--gt-accent-soft); color: var(--gt-accent); }
 #container .cert_desc { color: var(--gt-ink-2); }
 
