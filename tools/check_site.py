@@ -1,10 +1,11 @@
 """미리보기나 실제 사이트를 브라우저로 열어 테마의 화면을 검사한다. 읽기만 한다. --cart 를 줄 때만 상품 하나를 담았다가 비운다.
 
-    python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--dark] [--shots <폴더>] [--page <주소> ...]
+    python tools/check_site.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--dark] [--engine webkit|firefox] [--shots <폴더>] [--page <주소> ...]
 
 홈, 게시판 목록·글, 갤러리 게시판, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
 첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을, 회원가입은 약관에 동의한 뒤의 화면을 열어 본다.
 어두운 화면이 있는 테마는 --dark 로 한 번 더 돌린다. 로그인해야 보이는 화면은 check_member.py 가 본다.
+--engine 은 여는 브라우저를 바꾼다(webkit 은 사파리 계열). 다 만든 뒤 두 엔진으로 한 번씩 더 돌린다.
 쇼핑몰을 쓰지 않는 사이트는 --no-shop 으로 쇼핑몰 화면을 뺀다. 손님이 쓸 수 있는 게시판이면 글쓰기 화면도 본다(쓰지는 않는다).
 오류가 하나라도 있으면 1 로 끝난다.
 """
@@ -25,6 +26,9 @@ WINDOW_WIDTHS = (640, 375)  # 코어가 작은 새 창으로 여는 화면
 WINDOW = re.compile(r"^/(?:bbs/(?:memo|point|scrap|profile|formmail)|shop/(?:coupon\.|orderaddress|item(?:use|qa)form))")
 HEIGHT = 900
 SETTLE_MS = 250
+ENGINES = ("chromium", "webkit", "firefox")  # webkit 은 사파리(아이폰의 모든 브라우저)와 같은 엔진이다
+# 코어의 편집기가 unload 를 써서 새 크롬이 글쓰기 화면마다 적는 말. 화면은 멀쩡하고 테마가 고칠 수 없다
+CORE_CONSOLE = "Permissions policy violation: unload is not allowed"
 ADD_TIMEOUT_MS = 8000
 IMAGE_TIMEOUT_MS = 8000
 PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
@@ -235,10 +239,29 @@ def measure_filled(browser_page, path: str, theme: str, shots: Path | None) -> l
     return [Finding(f.level, f.code, f"{path} (담은 뒤)", f.detail) for f in found]
 
 
+class EngineMissing(Exception):
+    """고른 브라우저를 열 수 없다"""
+
+
+def open_browser(play, engine: str):
+    """고른 엔진만 연다. 없다고 다른 것으로 바꿔 열면 보지 않은 것을 본 것처럼 알리게 된다."""
+    try:
+        return getattr(play, engine).launch()
+    except Exception as error:
+        raise EngineMissing(f"{engine} 을 열지 못했습니다. python -m playwright install {engine} 로 설치하세요: {str(error).splitlines()[0]}") from error
+
+
+def phone_options(engine: str) -> dict:
+    """휴대폰인 것처럼 여는 창의 설정. 파이어폭스는 is_mobile 을 받지 않는다."""
+    options = {"user_agent": PHONE_AGENT, "viewport": {"width": WIDTHS[-1], "height": HEIGHT}, "has_touch": True}
+    return options if engine == "firefox" else {**options, "is_mobile": True}
+
+
 def measure_phone_order(browser_page, base: str, theme: str, shots: Path | None) -> list[Finding]:
     """휴대폰으로 열면 코어가 다른 주문서를 낸다. 같은 장바구니를 휴대폰인 것처럼 열어 잰다."""
-    context = browser_page.context.browser.new_context(
-        user_agent=PHONE_AGENT, viewport={"width": WIDTHS[-1], "height": HEIGHT}, is_mobile=True, has_touch=True,
+    browser = browser_page.context.browser
+    context = browser.new_context(
+        **phone_options(browser.browser_type.name),
         reduced_motion="reduce", storage_state=browser_page.context.storage_state(), color_scheme=browser_page.evaluate(SCHEME))
     try:
         phone = context.new_page()
@@ -378,7 +401,7 @@ def visit(browser_page, base: str, path: str, theme: str, shots: Path | None, op
 
     def on_console(message):
         source = (message.location or {}).get("url", "")
-        if message.type == "error" and (not source or urlsplit(source).netloc == host):
+        if message.type == "error" and CORE_CONSOLE not in message.text and (not source or urlsplit(source).netloc == host):
             problems.append(Finding(ERROR, "console", path, message.text[:200]))
 
     def on_error(error):
@@ -452,11 +475,11 @@ def not_dark(browser_page) -> list[Finding]:
     return [Finding(ERROR, "dark", "/", "어두운 화면이 켜지지 않습니다. gt.config.php 의 color_mode 를 보세요")]
 
 
-def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool, shop: bool = True, dark: bool = False) -> tuple[list[Finding], int, list[str]]:
+def check(base: str, theme: str, extra: list[str], shots: Path | None, only: bool, cart: bool, shop: bool = True, dark: bool = False, engine: str = ENGINES[0]) -> tuple[list[Finding], int, list[str]]:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
-        browser = play.chromium.launch()
+        browser = open_browser(play, engine)
         # 움직임을 줄이면 등장 전이라 숨은 내용 때문에 잘못 재지 않는다
         page = browser.new_page(reduced_motion="reduce", color_scheme="dark" if dark else "light")
         if dark:
@@ -473,14 +496,15 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
     return findings, len(seen), skipped
 
 
-def report(findings: list[Finding], count: int, skipped: list[str], why: str) -> int:
+def report(findings: list[Finding], count: int, skipped: list[str], why: str, engine: str = ENGINES[0]) -> int:
     """결과를 적고 끝낼 때의 값을 낸다. 오류가 있으면 1 이다."""
     for f in sorted(findings, key=lambda f: f.level != ERROR):
         print(f"[{f.level}] {f.code}: {f.page} — {f.detail}")
     if skipped:
         print(f"건너뜀({why}): {', '.join(skipped)}")
     errors = sum(f.level == ERROR for f in findings)
-    print(f"화면 {count}개, 오류 {errors}, 주의 {len(findings) - errors}")
+    name = "" if engine == ENGINES[0] else f"{engine} 으로 본 "
+    print(f"{name}화면 {count}개, 오류 {errors}, 주의 {len(findings) - errors}")
     return 1 if errors else 0
 
 
@@ -494,13 +518,18 @@ def main(argv: list[str] | None = None) -> int:
     parts.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
     parts.add_argument("--cart", action="store_true", help="상품 하나를 담아 장바구니와 주문서도 본다. 끝에 비운다(주문은 하지 않는다)")
     parser.add_argument("--dark", action="store_true", help="어두운 화면으로 본다(gt.config.php 의 color_mode 를 켠 테마)")
+    parser.add_argument("--engine", choices=ENGINES, default=ENGINES[0], help="여는 브라우저 엔진. 사파리는 webkit 이다")
     parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더")
     args = parser.parse_args(argv)
     use_utf8()
     if args.shots:
         args.shots.mkdir(parents=True, exist_ok=True)
-    findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart, not args.no_shop, args.dark)
-    return report(findings, count, skipped, "이 사이트에 없는 화면")
+    try:
+        findings, count, skipped = check(args.base.rstrip("/") + "/", args.theme, [page_path(p) for p in args.page], args.shots, args.only, args.cart, not args.no_shop, args.dark, args.engine)
+    except EngineMissing as error:
+        print(error, file=sys.stderr)
+        return 2
+    return report(findings, count, skipped, "이 사이트에 없는 화면", args.engine)
 
 
 if __name__ == "__main__":

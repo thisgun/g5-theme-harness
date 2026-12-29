@@ -1,4 +1,5 @@
 import io
+from types import SimpleNamespace
 
 import check_site
 import pytest
@@ -321,6 +322,23 @@ def test_the_consent_table_is_readable_on_a_phone(browser):
     assert measure(browser, framed(html, original))["squeezed"] == []
 
 
+COMMENT_ORIGINAL = """.bo_vc_w_info {margin: 10px 0; float: left} .bo_vc_w_info .frm_input {float: left; margin-right: 5px; height: 40px}
+    .frm_input {width: 380px}"""  # 파이어폭스는 size=25 인 입력 칸을 글꼴에 따라 이만큼 넓게 그린다
+
+
+@pytest.mark.parametrize("width, same_row", [(375, False), (768, True)])
+def test_name_and_password_of_a_guest_comment_keep_their_size_in_every_browser(browser, width, same_row):
+    html = '<div class="bo_vc_w_info"><input class="frm_input" size="25" placeholder="이름"><input type="password" class="frm_input" size="25" placeholder="비밀번호"></div>'
+    page = browser.new_page(viewport={"width": width, "height": 600})
+    page.set_content(framed(html, COMMENT_ORIGINAL))
+    name, password = (box.bounding_box() for box in page.locator(".frm_input").all())
+    page.close()
+
+    assert (name["y"] == password["y"]) == same_row
+    assert password["x"] + password["width"] <= width
+    assert same_row or password["y"] - (name["y"] + name["height"]) >= 5
+
+
 def test_the_search_results_do_not_keep_the_white_ground(browser):
     original = ".sch_res_list li {background: #fff; border-bottom: 1px solid #ececec}"
     html = '<section class="sch_res_list"><div class="search_board_result"><ul><li><p>찾은 글의 본문</p></li></ul></div></section>'
@@ -399,6 +417,53 @@ def serve(page, pages):
 
     page.route("http://site.test/**", answer)
     return opened
+
+
+def test_a_message_the_core_editor_always_causes_is_not_the_themes_error(browser):
+    # 코어의 편집기는 unload 를 쓴다. 새 크롬은 그때마다 콘솔에 오류로 적지만 화면은 멀쩡하고 테마가 고칠 수 없다
+    page = browser.new_page()
+    script = "<script>console.error('Permissions policy violation: unload is not allowed in this document.'); console.error('테마의 오류')</script>"
+    serve(page, {"/bbs/write.php?bo_table=free": f"<h1>글쓰기</h1>{script}"})
+
+    found, _ = check_site.visit(page, "http://site.test/", "/bbs/write.php?bo_table=free", "mine", None)
+    page.close()
+
+    assert [f.detail for f in found if f.code == "console"] == ["테마의 오류"]
+
+
+class Engine:
+    """Playwright 의 브라우저 하나. 설치돼 있지 않으면 launch 가 예외를 낸다."""
+
+    def __init__(self, installed):
+        self.installed, self.opened = installed, 0
+
+    def launch(self):
+        self.opened += 1
+        if not self.installed:
+            raise RuntimeError("Executable doesn't exist")
+        return self
+
+
+def test_the_asked_engine_is_opened_and_never_replaced_by_another():
+    # 사파리 계열로 봐 달라고 했는데 크롬으로 열면, 보지 않은 것을 통과로 알리게 된다
+    webkit, chromium = Engine(installed=True), Engine(installed=True)
+    assert check_site.open_browser(SimpleNamespace(webkit=webkit, chromium=chromium), "webkit") is webkit
+
+    with pytest.raises(check_site.EngineMissing, match="playwright install webkit"):
+        check_site.open_browser(SimpleNamespace(webkit=Engine(installed=False), chromium=chromium), "webkit")
+    assert chromium.opened == 0
+
+
+def test_the_report_names_the_browser_when_it_is_not_the_usual_one(capsys):
+    check_site.report([], 3, [], "없음")
+    check_site.report([], 3, [], "없음", "webkit")
+
+    assert capsys.readouterr().out.splitlines() == ["화면 3개, 오류 0, 주의 0", "webkit 으로 본 화면 3개, 오류 0, 주의 0"]
+
+
+@pytest.mark.parametrize("name, mobile", [("chromium", True), ("webkit", True), ("firefox", False)])
+def test_the_phone_window_leaves_out_what_firefox_refuses(name, mobile):
+    assert ("is_mobile" in check_site.phone_options(name)) == mobile
 
 
 REGISTER_PAGE = """<form id="fregister" method="POST" action="/bbs/register_form.php" onsubmit="return this.agree.checked && this.agree2.checked">

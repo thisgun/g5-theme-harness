@@ -5,6 +5,8 @@
 #container .shop-content { float: none; width: auto; min-width: 0; margin: 0; padding: 0; }
 #container table { max-width: 100%; }
 #container :is(.frm_input, select, .sch_input) { max-width: 100%; }
+/* 손님 댓글의 이름과 비밀번호. 파이어폭스는 입력 칸의 기본 폭을 글꼴에 맞춰 더 넓게 잡아 휴대폰에서 화면을 넘긴다 */
+#container .bo_vc_w_info .frm_input { width: 220px; margin: 0 5px 5px 0; }
 /* 휴대폰은 16px 보다 작은 입력 칸을 누르면 화면을 확대한다 */
 @media (max-width: 767px) { :is(input[type="text"], input[type="password"], input[type="tel"], input[type="email"], input[type="search"], input[type="number"], select, textarea) { font-size: 16px !important; } }
 

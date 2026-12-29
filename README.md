@@ -14,7 +14,7 @@ HTML 디자인 시안을 그누보드5(영카트5 포함) 테마로 옮기는 Cl
 - 그 사이트가 쓰는 PHP 실행 파일
 - Claude Code. 도구(`tools/`)는 Claude Code 없이도 돌지만, 디자인을 시안에 맞추는 일은 스킬이 합니다
 - Python 3.11 이상
-- 화면 검사(`tools/check_site.py`)에는 Playwright: `pip install playwright` 뒤 `python -m playwright install chromium`
+- 화면 검사(`tools/check_site.py`)에는 Playwright: `pip install playwright` 뒤 `python -m playwright install chromium`. 사파리 계열과 파이어폭스로도 보려면 `python -m playwright install webkit firefox`
 - 앞뒤 화면 비교(`tools/compare_shots.py`)에는 Pillow: `pip install pillow`
 
 ## 쓰는 법
@@ -34,7 +34,7 @@ python tools/check_site.py http://127.0.0.1:8750 --theme acme-shop --cart
 G5_ID=<아이디> G5_PW=<비밀번호> python tools/check_member.py http://127.0.0.1:8750 --theme acme-shop
 ```
 
-> **주의:** 미리보기는 화면만 다르고 DB는 실제 사이트와 같습니다. 미리보기에서 쓴 글과 넣은 주문은 진짜로 남습니다. 로컬 설치본에서 쓰세요. `--cart`는 상품 하나를 장바구니에 담았다가 비웁니다(주문은 하지 않습니다). 쇼핑몰이 아닌 사이트는 `--cart` 대신 `--no-shop`을 씁니다. 어두운 화면을 켠 테마는 `--dark`를 붙여 한 번 더 검사합니다.
+> **주의:** 미리보기는 화면만 다르고 DB는 실제 사이트와 같습니다. 미리보기에서 쓴 글과 넣은 주문은 진짜로 남습니다. 로컬 설치본에서 쓰세요. `--cart`는 상품 하나를 장바구니에 담았다가 비웁니다(주문은 하지 않습니다). 쇼핑몰이 아닌 사이트는 `--cart` 대신 `--no-shop`을 씁니다. 어두운 화면을 켠 테마는 `--dark`를 붙여 한 번 더 검사합니다. `--engine webkit`(사파리 계열)과 `--engine firefox`를 붙이면 그 브라우저로 봅니다.
 
 완성한 테마는 관리자 「환경설정 > 테마설정」에서 켭니다. 「기본환경설정, 1:1문의, 쇼핑몰 스킨을 테마에서 설정된 스킨으로 변경」할지 물으면 변경을 고르세요. 게시판과 내용관리 문서의 스킨은 관리자에서 하나씩 「(테마) basic」으로 고릅니다.
 

@@ -1,6 +1,6 @@
 """로그인해야 보이는 화면을 검사한다. 재는 법은 check_site.py 와 같다.
 
-    G5_ID=아이디 G5_PW=비밀번호 python tools/check_member.py <사이트 주소> --theme <테마 폴더 이름> [--no-shop] [--dark] [--shots <폴더>]
+    G5_ID=아이디 G5_PW=비밀번호 python tools/check_member.py <사이트 주소> --theme <테마 폴더 이름> [--no-shop] [--dark] [--engine webkit|firefox] [--shots <폴더>]
 
 마이페이지, 주문 내역과 상세, 위시리스트, 1:1 문의, 정보 수정, 글과 글쓰기, 그리고 작은 창으로 뜨는 쪽지·포인트·스크랩·쿠폰·배송지·프로필·메일·후기·상품 문의를 본다.
 로그인 정보는 환경 변수로만 받는다. 명령에 적으면 기록에 남는다. 주문과 문의가 있는 회원으로 돌려야 볼 것이 많다. 자료가 없는 화면은 건너뛴다.
@@ -18,7 +18,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import check_site
-from check_site import ERROR, HEIGHT, ITEM, PHP_ERROR, SHOP, WARN, WIDTHS, Finding, matching, measure_widths, next_pages, not_dark, report, visit
+from check_site import ENGINES, ERROR, HEIGHT, ITEM, PHP_ERROR, SHOP, WARN, WIDTHS, EngineMissing, Finding, matching, measure_widths, next_pages, not_dark, open_browser, report, visit
 from console import use_utf8
 
 LOGIN = "/bbs/login.php"
@@ -171,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--theme", required=True)
     parser.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
     parser.add_argument("--dark", action="store_true", help="어두운 화면으로 본다(gt.config.php 의 color_mode 를 켠 테마)")
+    parser.add_argument("--engine", choices=ENGINES, default=ENGINES[0], help="여는 브라우저 엔진. 사파리는 webkit 이다")
     parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더. 회원의 개인정보가 찍힌다")
     args = parser.parse_args(argv)
     use_utf8()
@@ -184,7 +185,11 @@ def main(argv: list[str] | None = None) -> int:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
-        browser = play.chromium.launch()
+        try:
+            browser = open_browser(play, args.engine)
+        except EngineMissing as error:
+            print(error, file=sys.stderr)
+            return 2
         page = browser.new_page(reduced_motion="reduce", color_scheme="dark" if args.dark else "light")
         try:
             findings, seen, skipped = look_around(page, args.base.rstrip("/") + "/", args.theme, member, password, args.shots, not args.no_shop, args.dark)
@@ -194,7 +199,7 @@ def main(argv: list[str] | None = None) -> int:
         finally:
             browser.close()
     findings, skipped = without_names(findings, skipped)
-    return report(findings, len(seen), skipped, "볼 것이 없는 화면")
+    return report(findings, len(seen), skipped, "볼 것이 없는 화면", args.engine)
 
 
 if __name__ == "__main__":
