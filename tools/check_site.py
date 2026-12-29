@@ -44,6 +44,9 @@ DISCOVER = [r"/shop/item\.php\?it_id=|/shop/(?!list-|type-)[^/?.]+$", r"/shop/li
 TITLES = "() => [...document.querySelectorAll('#sit_title, .bo_v_tit')].map(e => e.textContent.trim())"
 SEARCH = [(DISCOVER[3], "/bbs/search.php?sfl=wr_subject&stx="), (DISCOVER[0], "/shop/search.php?q=")]
 ITEM, LIST, BOARD, POST = DISCOVER
+# 게시판 그룹 화면은 화면의 링크로는 잘 이어지지 않아, 새글 화면의 그룹 고르개에서 주소를 만든다
+GROUP = r"/bbs/group\.php\?gr_id="
+GROUPS = "() => [...document.querySelectorAll('select[name=gr_id] option')].filter(o => o.value).map(o => new URL('/bbs/group.php?gr_id=' + encodeURIComponent(o.value), location.href).href)"
 SCHEME = "() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'"  # 지금 보고 있는 화면이 밝은 쪽인지
 MAX_PEEKS = 12  # 살 수 있는 상품, 읽을 수 있는 글, 갤러리 게시판을 찾느라 열어 보는 화면 수
 WORD = re.compile(r"[가-힣A-Za-z]{2,}")
@@ -277,14 +280,15 @@ def item_to_buy(browser_page, base: str, items: list[str]) -> str | None:
 
 
 def next_pages(browser_page, base: str, hrefs: list[str], peeked: dict, shop: bool = True) -> list[str]:
-    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리와 글 목록 게시판, 손님이 쓸 수 있는 글쓰기를 더한다."""
+    """링크에서 찾은 볼 화면. 글은 비밀글이 아닌 것으로 고르고, 목록의 짜임이 다른 갤러리와 글 목록 게시판, 손님이 쓸 수 있는 글쓰기, 게시판 그룹 하나를 더한다."""
     posts = matching(hrefs, base, POST)
     readable = first_with(browser_page, base, posts, "#bo_v", peeked)
     boards = matching(hrefs, base, BOARD)
     gallery, plain = (first_with(browser_page, base, boards, wanted, peeked) for wanted in ("#bo_gall", "#bo_list"))
     writable = first_with(browser_page, base, boards, "#container a[href*='/write.php?bo_table=']", peeked)
     found = [path for path in discover(hrefs, base) if shop or not re.search(SHOP, path)]
-    return [readable if readable and path == posts[0] else path for path in found] + [path for path in (gallery, plain, writable and writable.replace("board.php", "write.php")) if path]
+    group = first_with(browser_page, base, matching(hrefs, base, GROUP), ".lt_wr", peeked)  # 볼 게시판이 없는 그룹은 지나친다
+    return [readable if readable and path == posts[0] else path for path in found] + [path for path in (gallery, plain, writable and writable.replace("board.php", "write.php"), group) if path]
 
 
 def add_to_cart(browser_page, base: str, item: str, messages: list[str]) -> str | None:
@@ -433,8 +437,9 @@ def look_around(page, base: str, theme: str, extra: list[str], shots: Path | Non
         (skipped if links is None else seen).append(path)
         findings += found
         hrefs += links or []
-        if links:
+        if links is not None:
             titles += [(path, title) for title in page.evaluate(TITLES)]
+            hrefs += page.evaluate(GROUPS)
         if not queue and not only:
             queue = [p for p in [*next_pages(page, base, hrefs, peeked, shop), *search_pages(titles)] if p not in done]
     return findings, seen, skipped, hrefs

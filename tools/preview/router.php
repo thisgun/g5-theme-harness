@@ -4,6 +4,7 @@
  *
  * common.php 를 읽는 순간에 메모리에서만 테마 이름을 바꾼다. 디스크의 파일과 DB 의 테마 설정은 그대로라서
  * 원래 사이트는 쓰던 테마로 계속 보인다. $config['cf_theme'] 자체를 바꿔야 theme/... 스킨의 경로까지 새 테마를 가리킨다.
+ * 코어의 최신글·문서 캐시도 쓰지 않는다. 캐시에는 그 화면의 주소가 들어가는데, 포트와 테마가 다른 미리보기끼리 같은 파일을 쓴다.
  */
 if (PHP_SAPI !== 'cli-server') {
     exit;
@@ -44,7 +45,7 @@ final class G5PreviewWrapper
                 return @fopen($path, $mode);
             }
             $patched = preg_replace_callback(self::ANCHOR, function ($found) {
-                return '$config[\'cf_theme\'] = '.var_export(G5PreviewWrapper::$theme, true).'; '.$found[0];
+                return '$config[\'cf_theme\'] = '.var_export(G5PreviewWrapper::$theme, true).'; g5_preview_leave_cache(); '.$found[0];
             }, file_get_contents($path), 1, $count);
             if ($count !== 1) {
                 http_response_code(500);
@@ -92,6 +93,38 @@ final class G5PreviewWrapper
     {
         return self::native(function () use ($path) { return @stat($path); });
     }
+}
+
+/** 코어의 캐시 자리에 대신 앉는다. 코어는 FileCache 가 아닌 것에는 저장하지도 읽지도 않는다. */
+final class G5PreviewNoCache
+{
+    public function get($key, $expired_time = 0) { return false; }
+    public function save($key, $data, $ttl = 60, $raw = false) { return false; }
+    public function delete($key) { return false; }
+}
+
+/** 코어의 hook 으로 캐시를 끊는다. 글을 썼을 때 그 게시판의 캐시를(실제 사이트의 것까지) 비우는 일만 대신 한다. */
+function g5_preview_leave_cache()
+{
+    if (!function_exists('add_replace')) {
+        return;
+    }
+    add_replace('get_cachemanage_instance', 'g5_preview_no_cache', 8, 1);
+    add_replace('g5_delete_cache_by_prefix', 'g5_preview_drop_cache', 8, 2);
+}
+
+function g5_preview_no_cache($instance)
+{
+    return new G5PreviewNoCache();
+}
+
+function g5_preview_drop_cache($files, $key)
+{
+    $files = glob(G5_DATA_PATH.'/cache/'.$key.'*') ?: array();
+    foreach ($files as $file) {
+        unlink($file);
+    }
+    return $files;
 }
 
 /** 코어가 .htaccess 에 쓰는 짧은 주소 규칙(lib/uri.lib.php, lib/shop.uri.lib.php). 파일이 없을 때만 본다. */

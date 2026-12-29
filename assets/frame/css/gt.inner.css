@@ -398,3 +398,12 @@
 #container #ctt_con :is(th, td) { padding: 12px 10px; border: 0; border-bottom: 1px solid var(--gt-line); text-align: left; vertical-align: top; }
 #container #ctt_con a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 767px) { #container #ctt_con table:has(th + th + th + th, td + td + td + td) { display: block; overflow-x: auto; white-space: nowrap; } }
+
+/* 게시판 그룹 화면: 원본은 폭과 상관없이 세 칸이라 휴대폰에서 글 제목이 몇 자씩 끊기고 「더보기」가 제목을 덮는다 */
+#container .latest_wr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 40px 32px; margin: 0; }
+#container .latest_wr::after { content: none; }
+#container .lt_wr { float: none !important; width: auto; min-width: 0; margin: 0 !important; }
+#container .lt_wr .lat { margin: 0; }
+#container .lt_wr .lat_title { padding-right: 56px; }
+#container .lt_wr .lt_more { width: auto; }
+#container .lt_wr .lt_date { white-space: nowrap; }

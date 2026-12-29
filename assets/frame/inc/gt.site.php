@@ -7,8 +7,8 @@ if (!defined('_GNUBOARD_')) exit; // 개별 페이지 접근 불가
  * 내용관리 문서를 구역이 쓰기 좋게 나눈다. 문서가 없거나 비었으면 null.
  *   title  본문의 첫 제목 1·2. 없으면 문서 제목
  *   kicker title 을 본문에서 가져왔을 때의 문서 제목(낼 때 gt_e() 를 거친다)
- *   html   첫 제목 3 앞의 본문(사진 제외), images 그 사진들
- *   items  제목 3 마다 하나: title, html, images
+ *   html   첫 제목 3 앞의 본문(사진 제외), images 그 사진들, raw 사진까지 든 본문(gt_table_cells() 로 읽는다)
+ *   items  제목 3 마다 하나: title, url(제목에 건 링크), html, images, raw
  * title 과 html 은 코어가 거른 HTML 이라 그대로 낸다.
  */
 function gt_doc($co_id)
@@ -32,7 +32,7 @@ function gt_doc($co_id)
         'items' => array(),
     );
     foreach (array_chunk($parts, 2) as $part) {
-        $doc['items'][] = array('title' => trim(strip_tags($part[0], '<em><br>'))) + gt_doc_part($part[1]);
+        $doc['items'][] = array('title' => trim(strip_tags($part[0], '<em><br>')), 'url' => gt_link_in(gt_dom($part[0]))) + gt_doc_part($part[1]);
     }
     $file = G5_DATA_PATH.'/content/'.$co_id.'_h'; // 문서의 「상단이미지」
     if (!$doc['images'] && is_file($file)) $doc['images'][] = array('src' => G5_DATA_URL.'/content/'.$co_id.'_h?'.filemtime($file), 'alt' => '');
@@ -43,6 +43,7 @@ function gt_doc($co_id)
 function gt_doc_part($html)
 {
     $body = gt_dom($html)->getElementsByTagName('body')->item(0);
+    $raw = gt_inner_html($body);
     $images = array();
     foreach (iterator_to_array($body->getElementsByTagName('img')) as $img) {
         $images[] = array('src' => $img->getAttribute('src'), 'alt' => $img->getAttribute('alt'));
@@ -52,7 +53,58 @@ function gt_doc_part($html)
         if (gt_is_blank($p->ownerDocument->saveHTML($p))) $p->parentNode->removeChild($p);
     }
     foreach ($body->getElementsByTagName('table') as $table) gt_label_cells($table);
-    return array('html' => gt_inner_html($body), 'images' => $images);
+    return array('html' => gt_inner_html($body), 'images' => $images, 'raw' => $raw);
+}
+
+/** 그 안의 첫 링크의 주소. 없으면 빈 글자다. */
+function gt_link_in($node)
+{
+    $link = $node->getElementsByTagName('a')->item(0);
+    return $link ? $link->getAttribute('href') : '';
+}
+
+/**
+ * 메뉴판, 매장, 부서, 일정처럼 한 줄이 자료 하나인 표를 줄마다 칸으로 읽는다. 표 머리와 빈 줄은 뺀다.
+ *   text 글자(기울임 제외), note 기울임으로 적은 딱지, html 칸의 HTML, url 첫 링크, img 첫 사진(src, alt, width, height. 없으면 null)
+ * html 말고는 모두 글자이므로 낼 때 gt_e() 를 거친다(사진은 gt_doc_image() 가 거친다). 사진이 든 표는 문서의 html 이 아니라 raw 를 준다.
+ * 표 머리(thead)가 없으면 첫 줄도 자료로 읽는다.
+ */
+function gt_table_cells($html)
+{
+    $rows = array();
+    foreach (gt_dom($html)->getElementsByTagName('tr') as $line) {
+        if ($line->parentNode->nodeName === 'thead') continue;
+        $cells = array();
+        foreach ($line->childNodes as $cell) if (in_array($cell->nodeName, array('th', 'td'), true)) $cells[] = gt_cell_parts($cell);
+        if (implode('', array_column($cells, 'text')).implode('', array_column($cells, 'note')) !== '') $rows[] = $cells;
+    }
+    return $rows;
+}
+
+function gt_cell_parts($cell)
+{
+    $parts = array('html' => gt_inner_html($cell), 'url' => gt_link_in($cell), 'img' => null, 'note' => '');
+    if ($img = $cell->getElementsByTagName('img')->item(0)) {
+        $parts['img'] = array('src' => $img->getAttribute('src'), 'alt' => $img->getAttribute('alt'), 'width' => (int) $img->getAttribute('width'), 'height' => (int) $img->getAttribute('height'));
+    }
+    if ($em = $cell->getElementsByTagName('em')->item(0)) {
+        $parts['note'] = gt_one_line($em->textContent);
+        $em->parentNode->removeChild($em);
+    }
+    return $parts + array('text' => gt_one_line($cell->textContent));
+}
+
+/** 줄의 칸 하나. 운영자가 칸을 빼먹어도 화면이 깨지지 않는다. */
+function gt_table_cell($row, $order, $key = 'text')
+{
+    if (isset($row[$order])) return $row[$order][$key];
+    return $key === 'img' ? null : '';
+}
+
+/** 편집기가 넣은 줄바꿈과 붙임 빈칸을 한 칸으로 줄인다. */
+function gt_one_line($text)
+{
+    return trim(preg_replace('/[\s\x{00a0}]+/u', ' ', $text));
 }
 
 /** 표 머리가 있으면 칸마다 그 열의 이름을 단다. 휴대폰에서는 머리가 숨고 이 이름이 값 앞에 나온다. 합친 칸이 있으면 열을 셀 수 없어 그대로 둔다. */

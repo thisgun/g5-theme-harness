@@ -224,7 +224,7 @@ function gt_phone_url()
 function gt_sample_menu($text)
 {
     $items = array();
-    foreach (preg_split('/\R/', preg_replace('/^\x{FEFF}/u', '', $text)) as $line) {
+    foreach (preg_split('/\R/u', preg_replace('/^\x{FEFF}/u', '', $text)) as $line) {
         list($name, $url) = array_map('trim', explode('|', $line.'|'));
         if ($name === '') continue;
         $item = array('name' => $name, 'url' => $url === '' ? '#' : ($url[0] === '#' ? G5_URL.'/'.$url : $url), 'target' => 'self', 'children' => array());

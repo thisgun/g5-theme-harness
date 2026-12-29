@@ -352,6 +352,12 @@ def test_the_sample_menu_is_read_only_in_the_preview(render):
     assert [child["name"] for child in items[0]["children"]] == ["큰 것"]
 
 
+def test_menu_names_survive_letters_that_hold_a_line_break_byte(render):
+    # 「업」의 마지막 바이트(0x85)를 줄바꿈으로 읽어 「창업 안내」가 두 줄로 잘렸다. 첫 화면이 멈춘 테마도 있었다
+    items = json.loads(render("echo json_encode(gt_sample_menu('창업 안내 | #start\n  기업 소개 | #about\r\n사업 | #biz'));"))
+    assert [(item["name"], [child["name"] for child in item["children"]]) for item in items] == [("창업 안내", ["기업 소개"]), ("사업", [])]
+
+
 def test_cells_carry_the_name_of_their_column(render):
     table = "<table><thead><tr><th>검사</th><th>언제</th><th>기록</th></tr></thead><tbody><tr><th>재질</th><td>처음</td><td>증명서</td></tr></tbody></table>"
     html = home(render, {"visit": "steps"}, pages={"visit": ("순서", "<ol><li>하나</li></ol><h3>검사</h3>" + table)})
@@ -363,3 +369,20 @@ def test_a_table_with_merged_cells_is_left_as_a_table(render):
     table = "<table><thead><tr><th>구분</th><th>항목</th><th>값</th></tr></thead><tbody><tr><th rowspan='2'>가</th><td>나</td><td>1</td></tr><tr><td>다</td><td>2</td></tr></tbody></table>"
 
     assert "data-label" not in home(render, {"visit": "steps"}, pages={"visit": ("순서", "<ol><li>하나</li></ol><h3>표</h3>" + table)})
+
+
+def test_a_long_table_can_be_read_cell_by_cell(render):
+    table = ("<table><thead><tr><th>사진</th><th>이름</th><th>전화</th></tr></thead><tbody>"
+             '<tr><td><img src="/a.jpg" alt="김밥" width="400" height="300"></td><td>참치김밥 <em>새 메뉴</em></td><td><a href="tel:021234567">02-123-4567</a></td></tr>'
+             "<tr><td></td><td>라면</td></tr><tr><td> </td><td>&nbsp;</td><td></td></tr><tr><td></td><td><em>계절 메뉴</em></td></tr></tbody></table>")
+    code = """include_once 'inc/gt.home.php'; include_once 'inc/gt.site.php'; $doc = gt_doc('menu'); $rows = gt_table_cells($doc['items'][0]['raw']);
+        echo json_encode(array($doc['items'][0]['url'], $doc['items'][1]['url'], $rows, gt_table_cell($rows[1], 2), gt_table_cell($rows[1], 2, 'img')));"""
+    url, no_url, rows, missing, no_image = json.loads(render(code, pages={"menu": ("메뉴", '<h3><a href="/board/menu">김밥</a></h3>' + table + "<h3>국수</h3><p>글</p>")}))
+
+    assert (url, no_url) == ("/board/menu", "")
+    assert len(rows) == 3 and rows[2][1]["note"] == "계절 메뉴"  # 표 머리와 빈 줄만 빠진다. 이름을 통째로 기울여도 남는다
+    photo, name, phone = rows[0]
+    assert photo["img"] == {"src": "/a.jpg", "alt": "김밥", "width": 400, "height": 300}
+    assert (name["text"], name["note"]) == ("참치김밥", "새 메뉴") and "<em>" in name["html"]
+    assert (phone["text"], phone["url"]) == ("02-123-4567", "tel:021234567")
+    assert (missing, no_image) == ("", None)

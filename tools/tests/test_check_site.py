@@ -473,3 +473,36 @@ def test_sees_a_plain_board_as_well_as_a_picture_board(browser):
     page.close()
 
     assert seen == ["/", *pages]
+
+
+def test_opens_a_board_group_named_only_in_the_new_posts_filter(browser):
+    page = browser.new_page()
+    chooser = '<select name="gr_id"><option value="">전체그룹<option value="empty">빈 그룹<option value="community">커뮤니티<option value="shop">쇼핑몰</select>'
+    boards = '<div class="latest_wr"><div class="lt_wr">자유게시판</div></div>'
+    serve(page, {"/": "홈", "/bbs/new.php": chooser, "/bbs/group.php?gr_id=empty": '<div class="latest_wr"></div>', "/bbs/group.php?gr_id=community": boards, "/bbs/group.php?gr_id=shop": boards})
+
+    _, seen, _, _ = check_site.look_around(page, "http://site.test/", "mine", [], None, only=False, shop=False)
+    page.close()
+
+    assert seen == ["/", "/bbs/new.php", "/bbs/group.php?gr_id=community"]
+
+
+GROUP_ORIGINAL = """.latest_wr::after {content: ""; display: block; clear: both} .lt_wr {width: 32%} .lat {position: relative; background: #fff}
+.lat .lat_title {display: block; line-height: 45px} .lat .lt_more {position: absolute; top: 11px; right: 0} .lat .lt_cmt {background: #e9eff5; color: #3a8afd}"""
+
+
+def test_boards_of_a_group_have_room_on_a_phone(browser):
+    one = '<div style="float:left;{}" class="lt_wr"><div class="lat"><h2 class="lat_title"><a href="#">자유게시판</a></h2><ul><li><a href="#">글 제목</a> <span class="lt_cmt">3</span></li></ul><a href="#" class="lt_more">더보기</a></div></div>'
+    body = '<div class="latest_wr">' + one.format("") + one.format("margin-left:2%") * 2 + one.format("") + "</div>"
+    page = browser.new_page(viewport={"width": 375, "height": 800})
+    page.set_content(framed(body, GROUP_ORIGINAL))
+    boxes = "[...document.querySelectorAll('.lt_wr')].map(e => e.getBoundingClientRect()).map(r => [Math.round(r.left), Math.round(r.top), Math.round(r.width)])"
+    phone = page.evaluate(boxes)
+    page.set_viewport_size({"width": 1280, "height": 800})
+    wide = page.evaluate(boxes)
+    badge = page.evaluate("getComputedStyle(document.querySelector('.lt_cmt')).backgroundColor")
+    page.close()
+
+    assert len({left for left, _, _ in phone}) == 1 and min(width for _, _, width in phone) > 300
+    assert len({top for _, top, _ in wide[:3]}) == 1 and wide[3][0] == wide[0][0] and len({width for _, _, width in wide}) == 1
+    assert badge != "rgb(233, 239, 245)"

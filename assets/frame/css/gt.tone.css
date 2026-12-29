@@ -144,6 +144,8 @@
 
 /* 새 글 표시: 원본은 옅은 풀색 바탕에 풀색 글자라 보이지 않는다 */
 #container .new_icon { background: var(--gt-accent-soft); color: var(--gt-accent); }
+/* 게시판 그룹 화면의 댓글 수 */
+#container .lt_wr .lt_cmt { background: var(--gt-accent-soft); color: var(--gt-accent); }
 #container .cert_desc { color: var(--gt-ink-2); }
 
 /* 원본에 남은 파란색: 첨부파일 링크, 고른 라디오 */

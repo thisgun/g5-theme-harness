@@ -105,6 +105,45 @@ def test_folders_can_be_made_before_the_core_is_read(served):
     assert get("/early.php") == (200, "2gone")
 
 
+CORE_CACHE = r"""<?php
+function add_replace($tag, $func, $priority = 8, $args = 1) { $GLOBALS['hooks'][$tag] = $func; }
+function run_replace($tag, ...$args) { return isset($GLOBALS['hooks'][$tag]) ? call_user_func_array($GLOBALS['hooks'][$tag], $args) : $args[0]; }
+define('G5_DATA_PATH', __DIR__.'/data');
+class FileCache {
+    function get($key) { return is_file(G5_DATA_PATH.'/cache/'.$key.'.php') ? file_get_contents(G5_DATA_PATH.'/cache/'.$key.'.php') : false; }
+    function save($key, $data) { file_put_contents(G5_DATA_PATH.'/cache/'.$key.'.php', $data); }
+}
+function get_cachemanage_instance() { $made = run_replace('get_cachemanage_instance', null); return $made === null ? new FileCache() : $made; }
+function g5_get_cache($key) { $cache = get_cachemanage_instance(); return get_class($cache) === 'FileCache' ? $cache->get($key) : run_replace('g5_get_cache_replace', false, $cache, $key, 0); }
+function g5_set_cache($key, $data) { $cache = get_cachemanage_instance(); if (get_class($cache) === 'FileCache') $cache->save($key, $data); }
+function g5_delete_cache_by_prefix($key) {
+    $cache = get_cachemanage_instance();
+    $files = get_class($cache) === 'FileCache' ? array_map('unlink', glob(G5_DATA_PATH.'/cache/'.$key.'*')) : null;
+    return (bool) run_replace('g5_delete_cache_by_prefix', $files, $key, $cache);
+}
+"""
+
+
+def test_a_preview_leaves_no_links_for_the_next_preview(served):
+    # 코어의 최신글 캐시에는 그 화면의 주소가 통째로 들어간다. 포트가 다른 미리보기끼리 같은 파일을 써서, 이미 끈 미리보기의 링크가 한 시간 동안 나왔다
+    install, get = served
+    (install / "corecache.php").write_text(CORE_CACHE, encoding="utf-8")
+    common = (install / "common.php").read_text(encoding="utf-8")
+    (install / "common.php").write_text(common.replace("<?php", "<?php require_once __DIR__.'/corecache.php';", 1), encoding="utf-8", newline="\n")
+    page = "<?php\ninclude_once('./common.php');\n"
+    (install / "latest.php").write_text(page + "echo var_export(g5_get_cache('latest-free-a'), true); g5_set_cache('latest-free-a', 'preview'); g5_set_cache('latest-qa-a', 'preview');", encoding="utf-8")
+    (install / "written.php").write_text(page + "echo var_export(g5_delete_cache_by_prefix('latest-free-'), true);", encoding="utf-8")
+    cache = install / "data/cache"
+    cache.mkdir(parents=True)
+    (cache / "latest-free-a.php").write_text("old", encoding="utf-8")
+
+    assert get("/latest.php") == (200, "false")
+    assert {file.name: file.read_text(encoding="utf-8") for file in cache.iterdir()} == {"latest-free-a.php": "old"}
+    # 글을 쓰면 코어가 그 게시판의 캐시를 실제 사이트의 것까지 비운다. 그 일은 미리보기에서도 그대로 한다
+    assert get("/written.php") == (200, "true")
+    assert list(cache.iterdir()) == []
+
+
 def test_says_so_when_the_core_looks_different(served):
     install, get = served
     (install / "common.php").write_text("<?php\n$config['cf_theme'] = 'basic';\n", encoding="utf-8")
