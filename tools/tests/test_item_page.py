@@ -1,4 +1,6 @@
 """상품 상세 화면. 기본 스킨의 짜임과 원본 스타일을 작게 옮겨 놓고 틀의 스타일과 스크립트를 얹어 본다."""
+import base64
+
 import pytest
 from conftest import FRAME
 
@@ -170,3 +172,119 @@ def test_the_buttons_reach_the_edge_of_the_column(item, width):
     page = item(width=width)
 
     assert page.evaluate("document.querySelector('#sit_ov_btn').getBoundingClientRect().right - document.querySelector('.sit_btn_wish').getBoundingClientRect().right") == pytest.approx(0, abs=0.5)
+
+
+RELATED = '<section id="sit_rel"><h2>관련상품</h2><ul class="scr_10">' + "".join(f'<li class="sct_li slide"><div class="sct_img"><a href="#{n}"><img src="{{dot}}" width="215" height="215"></a></div><div class="sct_txt"><a href="#{n}">상품 {n}</a></div></li>' for n in range(7)) + "</ul></section>"
+# 코어에 든 Swiper 가운데 틀이 쓰는 것만 흉내 낸다. 실제 것은 미리보기에서 본다
+SWIPER = """window.Swiper = function (box, options) {
+  var slides = box.querySelectorAll('.swiper-slide'), last = slides.length - window.fit, me = this;
+  me.params = options; me.activeIndex = 0; me.width = 1000; me.slidesSizesGrid = [...slides].map(() => 1000 / window.fit - 16);
+  me.minTranslate = () => 0; me.maxTranslate = () => -(window.over ?? 259 * last);
+  function mark() { me.isBeginning = me.activeIndex === 0; me.isEnd = me.activeIndex >= last; options.on.progress.call(me); }
+  me.slideTo = function (n) { me.activeIndex = Math.max(0, Math.min(last, n)); mark(); };
+  window.made = me; mark();
+};"""
+
+
+def related(html, fit=5, library=SWIPER):
+    code = base64.b64encode((FRAME / "js/gt.frame.js").read_bytes()).decode()  # 실제 화면처럼 defer 로 읽어야 스킨의 스크립트보다 먼저 도는지 알 수 있다
+    ready = "document.addEventListener('DOMContentLoaded', function () { window.forBxSlider = document.querySelectorAll('.scr_10').length; });"
+    look = "<style>.swiper-wrapper {display: flex} .swiper-slide {flex-shrink: 0; margin-right: 16px}</style>"  # Swiper 의 스타일과 스크립트가 주는 짜임
+    return html.replace('<section id="sit_rel"><h2>관련상품</h2></section>', look + RELATED).replace("<script>{js}</script>", f"<script>window.fit = {fit}; {library} {ready}</script><script defer src='data:text/javascript;base64,{code}'></script>")
+
+
+def test_related_items_slide_with_the_swiper_of_the_core(item):
+    page = item(change=related)
+    prev, following = page.locator("#sit_rel button").all()
+
+    assert page.locator("#sit_rel .swiper-container > .swiper-wrapper > .swiper-slide").count() == 7
+    assert (prev.is_visible(), following.is_visible()) == (False, True)
+    assert following.inner_text().strip() == "다음 상품"
+    following.click()
+    assert page.evaluate("made.activeIndex") == 2  # 일곱 가운데 다섯이 보이므로 더 갈 곳은 둘이다
+    assert (prev.is_visible(), following.is_visible()) == (True, False)
+    assert page.evaluate("document.activeElement === document.querySelector('#sit_rel button')")  # 누르던 단추가 사라지면 초점을 옮긴다
+
+
+def test_related_items_that_all_fit_have_no_buttons(item):
+    page = item(change=lambda html: related(html, fit=7))
+
+    assert not any(button.is_visible() for button in page.locator("#sit_rel button").all())
+
+
+def test_a_row_that_runs_over_by_rounding_only_has_no_buttons(item):
+    page = item(change=lambda html: related(html, library="window.over = 2;" + SWIPER))  # Swiper 는 칸 폭을 반올림해, 다 들어가도 합이 몇 px 넘는다
+
+    assert not any(button.is_visible() for button in page.locator("#sit_rel button").all())
+
+
+def drag_second(page, distance):
+    picture = page.locator("#sit_rel li:nth-child(2) img")
+    picture.scroll_into_view_if_needed()
+    box = picture.bounding_box()
+    page.mouse.move(box["x"] + 60, box["y"] + 60)
+    page.mouse.down()
+    assert page.evaluate("document.querySelector('#sit_rel li:nth-child(2) img').matches(':active')")  # 허공을 누르면 아무것도 확인하지 못한다
+    page.mouse.move(box["x"] + 60 + distance, box["y"] + 60)
+    page.mouse.up()
+
+
+@pytest.mark.parametrize("distance, followed", [(3, True), (40, False)])
+def test_a_shaky_click_opens_the_item_and_a_drag_does_not(item, distance, followed):
+    page = item(change=related)
+    drag_second(page, distance)
+
+    assert page.evaluate("[made.params.preventClicks, made.params.preventClicksPropagation]") == [False, False]  # Swiper 는 1px 만 움직여도 막는다
+    assert (page.evaluate("location.hash") == "#1") == followed
+
+
+def test_enter_still_opens_an_item_after_a_drag(item):
+    page = item(change=related)
+    drag_second(page, 40)
+    page.locator("#sit_rel li:nth-child(3) .sct_txt a").focus()
+    page.keyboard.press("Enter")
+
+    assert page.evaluate("location.hash") == "#2"
+
+
+def test_the_row_moves_by_tab_only_for_an_item_out_of_sight(item):
+    page = item(change=related)
+    page.locator("#sit_rel li:nth-child(1) a").first.focus()
+    page.keyboard.press("Tab")
+    page.keyboard.press("Tab")
+    assert page.evaluate("[document.activeElement.closest('li').innerText.trim(), made.activeIndex]") == ["상품 1", 0]
+    for _ in range(8):
+        page.keyboard.press("Tab")
+
+    assert page.evaluate("[document.activeElement.closest('li').innerText.trim(), made.activeIndex, document.querySelector('.gt-related').scrollLeft]") == ["상품 5", 2, 0]
+
+
+def test_buttons_sit_in_the_middle_of_a_wide_picture(item):
+    page = item(change=lambda html: related(html).replace('width="215" height="215"', 'width="215" height="100"').replace("</style>", "#sit_rel img {aspect-ratio: 215 / 100}</style>"))
+    picture, button = page.locator("#sit_rel li img").first.bounding_box(), page.locator(".gt-related__next").bounding_box()
+
+    assert abs(picture["y"] + picture["height"] / 2 - button["y"] - 22) < 8
+
+
+def test_the_slider_of_the_skin_does_not_take_the_same_list(item):
+    page = item(change=related)
+    page.wait_for_function("window.forBxSlider !== undefined")
+
+    assert page.evaluate("window.forBxSlider") == 0
+
+
+def test_related_items_stay_a_row_to_push_when_the_core_has_no_swiper(item):
+    page = item(change=lambda html: related(html, library=""))
+
+    assert page.locator("#sit_rel .scr_10 > li").count() == 7
+    assert page.locator("#sit_rel button").count() == 0
+    assert page.crashes == []
+
+
+@pytest.mark.parametrize("width, columns", [(1440, 5), (800, 4), (375, 2)])
+def test_related_items_show_as_many_as_the_screen_holds(item, width, columns):
+    page = item(change=related, width=width)
+    box, first, second = (page.locator(s).bounding_box() for s in ("#sit_rel .swiper-container", "#sit_rel li:nth-child(1)", "#sit_rel li:nth-child(2)"))
+
+    assert int((box["width"] + 17) / (first["width"] + 16)) == columns
+    assert first["width"] > 130

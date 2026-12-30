@@ -5,6 +5,7 @@
   var CLOSE_DELAY = 140;       // 메뉴와 패널 사이를 지날 때 닫히지 않게 기다리는 시간
   var HERO_INTERVAL = 5000;
   var DRAG_START = 6;          // 이만큼 움직여야 끌기로 본다. 그보다 작으면 누른 것이다
+  var RELATED_GAP = 16; // 관련상품 사이의 간격. gt.inner.css 의 칸 폭도 이 값으로 셈한다
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function all(selector, root) {
@@ -200,7 +201,16 @@
     }, true);
   }
 
-  // 옆으로 미는 상품 줄. 더 갈 곳이 없는 쪽의 단추는 숨긴다
+  // 더 갈 곳이 없는 쪽의 단추를 숨긴다. 누르던 단추가 사라지면 초점을 잃으므로 반대쪽으로 옮긴다
+  function showWays(prev, next, atStart, atEnd) {
+    var used = document.activeElement;
+    prev.hidden = atStart;
+    next.hidden = atEnd;
+    if (used === next && atEnd && !atStart) prev.focus();
+    if (used === prev && atStart && !atEnd) next.focus();
+  }
+
+  // 옆으로 미는 상품 줄
   function setupRail(rail) {
     var track = rail.querySelector('[data-gt-track]');
     var prev = rail.querySelector('[data-gt-prev]');
@@ -215,12 +225,7 @@
       track.scrollTo({ left: Math.round(left / step()) * step(), behavior: reduced ? 'auto' : 'smooth' });
     }
     function update() {
-      var used = document.activeElement;
-      prev.hidden = track.scrollLeft < 2;
-      next.hidden = track.scrollLeft + track.clientWidth > track.scrollWidth - 2;
-      // 누르던 단추가 사라지면 초점을 잃으므로 반대쪽으로 옮긴다
-      if (used === next && next.hidden && !prev.hidden) prev.focus();
-      if (used === prev && prev.hidden && !next.hidden) next.focus();
+      showWays(prev, next, track.scrollLeft < 2, track.scrollLeft + track.clientWidth > track.scrollWidth - 2);
     }
     function page() { return Math.max(1, Math.floor(track.clientWidth / step())) * step(); }
 
@@ -347,12 +352,73 @@
     if (info && related) info.after(related);
   }
 
+  // 관련상품을 코어에 든 Swiper 로 넘긴다. 스킨은 같은 목록을 bxSlider 로 복제해 붙이므로 그보다 먼저 이름을 바꿔 걸리지 않게 한다.
+  // Swiper 가 없는 옛 판에서는 손대지 않는다. 그때는 gt.inner.css 가 옆으로 미는 줄로 보여 준다
+  function setupRelated() {
+    var track = document.querySelector('#sit_rel .scr_10');
+    if (!track || !window.Swiper || track.closest('.bx-viewport')) return;
+    var box = document.createElement('div');
+    box.className = 'gt-related swiper-container';
+    track.before(box);
+    box.append(track);
+    track.className = 'swiper-wrapper';
+    [].forEach.call(track.children, function (item) { item.classList.add('swiper-slide'); });
+    function button(name, label, path) {
+      var made = document.createElement('button');
+      made.type = 'button';
+      made.className = 'gt-round gt-related__' + name;
+      made.innerHTML = '<svg class="gt-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + path + '"/></svg><span class="gt-sr">' + label + '</span>';
+      return made;
+    }
+    var prev = button('prev', '이전 상품', 'M15 5l-7 7 7 7');
+    var next = button('next', '다음 상품', 'M9 5l7 7-7 7');
+    var bar = document.createElement('div');
+    bar.className = 'gt-related__bar';
+    bar.append(prev, next);
+    box.append(bar);
+    var picture = track.querySelector('img');
+    if (picture && picture.getAttribute('height') > 0) box.style.setProperty('--shot', picture.getAttribute('width') / picture.getAttribute('height'));
+
+    // Swiper 는 칸 폭을 정수로 올려 더해, 다 들어가는 줄도 칸마다 1px 까지 넘친 것으로 본다. 그만큼은 갈 곳이 없는 것이다
+    function update() {
+      var fits = this.minTranslate() - this.maxTranslate() <= track.children.length;
+      showWays(prev, next, fits || this.isBeginning, fits || this.isEnd);
+    }
+    // 4.0.7 의 preventClicks 는 1px 만 움직여도 링크를 막는다. 끌었는지는 아래에서 다른 줄과 같은 기준으로 가른다
+    var swiper = new window.Swiper(box, {
+      slidesPerView: 'auto', spaceBetween: RELATED_GAP, speed: reduced ? 0 : 400, grabCursor: true,
+      threshold: DRAG_START, preventClicks: false, preventClicksPropagation: false,
+      on: { progress: update, resize: update }
+    });
+    var from = null;
+    var dragged = false;
+    track.addEventListener('pointerdown', function (event) { from = event.clientX; dragged = false; });
+    window.addEventListener('pointermove', function (event) { if (from !== null && Math.abs(event.clientX - from) >= DRAG_START) dragged = true; });
+    window.addEventListener('pointerup', function () { from = null; });
+    track.addEventListener('dragstart', function (event) { event.preventDefault(); });
+    track.addEventListener('click', function (event) { if (dragged && event.detail) event.preventDefault(); }, true); // Enter 로 누른 것은 detail 이 0 이다
+    function page() { return Math.max(1, Math.floor((swiper.width + RELATED_GAP) / (swiper.slidesSizesGrid[0] + RELATED_GAP))); }
+    prev.addEventListener('click', function () { swiper.slideTo(Math.max(0, swiper.activeIndex - page())); });
+    next.addEventListener('click', function () { swiper.slideTo(Math.min(track.children.length - 1, swiper.activeIndex + page())); });
+    // 키보드로 화면 밖의 상품에 닿으면 브라우저가 상자를 직접 밀어 자리가 어긋난다. 그 상품까지 넘기고 상자는 되돌린다
+    track.addEventListener('focusin', function (event) {
+      if (!event.target.matches(':focus-visible')) return;
+      box.scrollLeft = 0;
+      var item = event.target.closest('.swiper-slide');
+      var place = item.getBoundingClientRect();
+      var seen = box.getBoundingClientRect();
+      if (place.left < seen.left - 2 || place.right > seen.right + 2) swiper.slideTo([].indexOf.call(track.children, item));
+    });
+    update.call(swiper);
+  }
+
   function start() {
     setupMode();
     dropFalseDiscounts();
     setupItemPrice();
     setupItemPictures();
     setupItemOrder();
+    setupRelated();
     setupHeader();
     setupMenus();
     setupDialogs();

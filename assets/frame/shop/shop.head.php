@@ -16,6 +16,11 @@ add_stylesheet('<link rel="stylesheet" href="'.G5_JS_URL.'/owlcarousel/owl.carou
 include_once(G5_THEME_PATH.'/inc/header.php');
 
 $gt_is_item = isset($it_id) && isset($it['it_id']) && $it_id === $it['it_id'];
+// 관련상품을 넘기는 Swiper. 코어에 든 것을 쓴다. 없는 옛 판에서는 옆으로 미는 줄로 남는다(js/gt.frame.js 의 setupRelated)
+if ($gt_is_item && is_file(G5_PATH.'/'.G5_JS_DIR.'/swiper/swiper.min.js')) {
+    add_stylesheet('<link rel="stylesheet" href="'.G5_JS_URL.'/swiper/swiper.min.css">', 0);
+    add_javascript('<script src="'.G5_JS_URL.'/swiper/swiper.min.js"></script>', 10);
+}
 $gt_content_class = 'shop-content'
     .($gt_is_item ? ' is_item' : '')
     .(defined('IS_SHOP_SEARCH') && IS_SHOP_SEARCH ? ' is_search' : '')

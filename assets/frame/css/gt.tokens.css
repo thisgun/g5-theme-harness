@@ -2,7 +2,7 @@
 :root {
   --gt-font: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
 
-  --gt-surface: #ffffff;
+  --gt-surface: #ffffff; /* 글이 놓이는 바탕. 밝은 화면에서는 흰색으로 둔다. 시안의 색은 아래의 -2, -3 과 강조색으로 낸다 */
   --gt-page: var(--gt-surface); /* 오른쪽 칸이 있는 커뮤니티 화면의 바탕. 다른 색을 주면 상자들이 떠 보인다 */
   --gt-surface-2: #f6f6f4;
   --gt-surface-3: #ecece8;

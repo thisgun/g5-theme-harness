@@ -125,6 +125,19 @@
 #container #sit_rel .scr_10 > li { float: none !important; width: clamp(140px, 18vw, 220px) !important; margin: 0 !important; scroll-snap-align: start; }
 #container #sit_rel :is(.bx-clone, .bx-controls) { display: none; }
 #container #sit_rel .sct_txt { word-break: keep-all; overflow-wrap: anywhere; }
+/* gt.frame.js 가 코어의 Swiper 로 바꾼 것. 위의 .scr_10 규칙은 Swiper 가 없는 판에만 듣는다 */
+#container .gt-related { --cols: 2.25; position: relative; overflow: hidden; }
+#container .gt-related .swiper-slide { float: none; width: calc((100% - 16px * (var(--cols) - 1)) / var(--cols)); height: auto; margin-top: 0; margin-bottom: 0; margin-left: 0; }
+#container .gt-related img { width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+#container .gt-related .sct_txt { display: block; margin: 10px 0 4px; font-size: 15px; line-height: 1.5; }
+#container .gt-related .sct_cost { margin: 0; font-size: 17px; font-weight: 700; }
+/* 단추를 사진의 가운데 높이에 둔다. 띠의 높이가 사진 한 장의 높이와 같다. --shot 은 사진의 가로세로 비율로 스크립트가 적는다 */
+#container .gt-related__bar { position: absolute; inset: 0 0 auto; z-index: 2; aspect-ratio: calc(var(--cols) * var(--shot, 1)); pointer-events: none; }
+#container .gt-related__bar button { position: absolute; top: 50%; margin-top: -22px; background: var(--gt-raised); box-shadow: var(--gt-shadow-float); pointer-events: auto; }
+#container .gt-related__prev { left: 8px; }
+#container .gt-related__next { right: 8px; }
+@media (min-width: 768px) { #container .gt-related { --cols: 4; } }
+@media (min-width: 1024px) { #container .gt-related { --cols: 5; } }
 
 /* 주문·장바구니·마이페이지의 두 칸 짜임 */
 #container :is(.sod_left, .sod_right, #smb_my_ov, #smb_my_list) { float: none; display: block; width: auto; min-width: 0; margin: 0 0 24px; }

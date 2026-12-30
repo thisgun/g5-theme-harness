@@ -24,6 +24,8 @@ from clone_theme import ORIGIN_FILE, digest, read_text, source_files
 from console import use_utf8
 
 ERROR, WARN = "오류", "주의"
+PAGE_COLOR = re.compile(r"--gt-surface:\s*([^;]+);")  # 첫 값이 밝은 화면의 것이다
+LIGHT_PAGE, NEAR_WHITE = 200, 254  # 평균이 앞의 값보다 밝고 가장 어두운 채널이 뒤의 값보다 낮으면, 밝지만 흰색은 아니다
 
 # 파일마다 꼭 남아 있어야 하는 것: (찾을 글, 없으면 무엇이 안 되는지)
 CALLED_PARTS = [
@@ -132,6 +134,29 @@ def check_text(theme: Path) -> list[Finding]:
     return found
 
 
+def check_page_color(theme: Path) -> list[Finding]:
+    """밝은 화면의 바탕에 색이 돌면 대비가 충분해도 글이 바탕에 섞여 보인다. 처음부터 어두운 시안은 보지 않는다."""
+    path = "css/gt.tokens.css"
+    if not (theme / path).is_file():
+        return []
+    value = PAGE_COLOR.search(re.sub(r"/\*.*?\*/", "", read_text(theme / path), flags=re.S))
+    color = rgb(value.group(1).strip()) if value else None
+    if color is None or sum(color) / 3 < LIGHT_PAGE or min(color) >= NEAR_WHITE:
+        return []
+    return [Finding(WARN, "tinted-page", path, f"밝은 화면의 바탕(--gt-surface)에 색이 돕니다: {value.group(1).strip()}. 사용자가 이 색을 직접 정하지 않았으면 #ffffff 로 두고, 색은 --gt-surface-2 와 강조색으로 내세요")]
+
+
+def rgb(text: str) -> tuple[int, ...] | None:
+    """#fff, #ffffff, rgb() 만 읽는다. 다른 표기는 None 이다."""
+    if short := re.fullmatch(r"#([0-9a-f])([0-9a-f])([0-9a-f])", text, re.I):
+        return tuple(int(c * 2, 16) for c in short.groups())
+    if long := re.fullmatch(r"#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})", text, re.I):
+        return tuple(int(c, 16) for c in long.groups())
+    if call := re.match(r"rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)", text, re.I):
+        return tuple(int(c) for c in call.groups())
+    return None
+
+
 def check_origin(install: Path, theme: Path) -> list[Finding]:
     """복제한 뒤 바뀐 원본. 새 테마가 고치지 않은 파일이면 원본으로 바꾸면 되고, 고친 파일이면 손으로 옮겨야 한다."""
     if not (theme / ORIGIN_FILE).is_file():
@@ -166,7 +191,7 @@ def check(install: Path, theme_id: str, php: str | None = None) -> list[Finding]
     theme = install / "theme" / theme_id
     if not theme.is_dir():
         return [Finding(ERROR, "missing-theme", theme_id, "테마 폴더가 없습니다")]
-    found = check_required(theme) + check_config(theme) + check_license(theme) + check_admin_list(theme) + check_text(theme) + check_origin(install, theme)
+    found = check_required(theme) + check_config(theme) + check_license(theme) + check_admin_list(theme) + check_text(theme) + check_page_color(theme) + check_origin(install, theme)
     return found + (check_php(theme, php) if php else [])
 
 

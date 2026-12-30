@@ -41,7 +41,7 @@
 #container #sit_ov #sit_opt_added li { border: 0; background: none; }
 #container #sit_ov #sit_opt_added li + li { border-top: 1px solid var(--gt-line); }
 #container #sit_siblings { background: none; }
-#container #sit_rel .scr_10 .sct_img { overflow: hidden; border-radius: var(--gt-radius); }
+#container #sit_rel .sct_img { overflow: hidden; border-radius: var(--gt-radius); }
 
 /* 장바구니와 주문의 합계 */
 #container .tbl_head03 thead th { border-color: var(--gt-ink); border-bottom-color: var(--gt-line); font-size: 14px; }

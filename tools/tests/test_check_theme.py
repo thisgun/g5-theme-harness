@@ -88,6 +88,19 @@ def test_reports_local_addresses_serif_and_open_files(install, theme):
     assert {("local-address", "js/x.js"), ("serif-font", "css/x.css"), ("direct-access", "open.php")} == found
 
 
+@pytest.mark.parametrize("color, told", [("#ffffff", False), ("#FFF", False), ("rgb(255 255 255)", False), ("#f5f7f2", True), ("#faf9f6", True), ("#ffe4c4", True), ("#17191c", False)])
+def test_wants_a_white_page_under_the_text(install, theme, color, told):
+    edit(theme / "css/gt.tokens.css", "--gt-surface: #ffffff;", f"--gt-surface: {color};")  # 처음부터 어두운 시안은 말하지 않는다
+
+    assert (("tinted-page", "css/gt.tokens.css") in {(f.code, f.path) for f in check(install, theme.name)}) == told
+
+
+def test_a_page_color_left_in_a_comment_is_not_read(install, theme):
+    edit(theme / "css/gt.tokens.css", "--gt-surface: #ffffff;", "/* --gt-surface: #f5f7f2; */ --gt-surface: #ffffff;")
+
+    assert "tinted-page" not in {f.code for f in check(install, theme.name)}
+
+
 def test_tells_when_the_original_changed_after_the_clone(install, theme):
     source = install / "theme/basic/skin/board/basic/list.skin.php"
     source.write_bytes(source.read_bytes().replace(b"\n", b"\r\n"))
