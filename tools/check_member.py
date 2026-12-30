@@ -135,7 +135,7 @@ def measure_member_form(page, password: str, theme: str, shots: Path | None) -> 
     except PlaywrightError as error:
         return [Finding(WARN, "state", label, f"비밀번호를 넣고 넘어가지 못해 재지 못했습니다({type(error).__name__})")]
     if not page.locator("#fregisterform").count():
-        return [Finding(WARN, "state", label, "정보 수정 화면이 나오지 않아 재지 못했습니다. 최고관리자는 코어가 막으니 보통 회원으로 돌려 보세요")]
+        return [Finding(WARN, "state", label, "정보 수정 화면이 나오지 않아 재지 못했습니다. 실제 사이트에서는 코어가 최고관리자를 막습니다. 보통 회원으로 로그인하거나 미리보기(tools/preview.py) 주소로 돌려 보세요")]
     broken = [Finding(ERROR, "php", label, "PHP 경고나 오류가 화면에 나옵니다")] if PHP_ERROR.search(page.content()) else []
     return broken + measure_widths(page, label, theme, shots)
 

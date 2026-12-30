@@ -114,6 +114,21 @@ def test_folders_can_be_made_before_the_core_is_read(served):
     assert get("/early.php") == (200, "2gone")
 
 
+def test_shows_the_member_form_to_the_super_admin_but_does_not_let_it_be_saved(served):
+    # 코어는 최고관리자에게 정보 수정 화면을 열지 않는다. 계정이 관리자 하나뿐인 설치본에서도 그 화면을 볼 수 있어야 한다
+    install, get = served
+    common = (install / "common.php").read_text(encoding="utf-8")
+    (install / "common.php").write_text(common.replace("<?php", "<?php $is_admin = isset($_GET['who']) ? $_GET['who'] : '';", 1), encoding="utf-8", newline="\n")
+    pages = ("bbs/member_confirm.php", "bbs/register_form.php", "bbs/register_form_update.php", "bbs/board.php")
+    for path in pages:
+        (install / path).parent.mkdir(exist_ok=True)
+        (install / path).write_text("<?php\ninclude_once('../common.php');\necho '['.$is_admin.']';\n", encoding="utf-8")
+
+    assert [get(f"/{path}?who=super")[1] for path in pages] == ["[]", "[]", "[super]", "[super]"]
+    assert get("/bbs/register_form.php?who=group")[1] == "[group]"
+    assert get("/bbs/register_form.php")[1] == "[]"
+
+
 CORE_CACHE = r"""<?php
 function add_replace($tag, $func, $priority = 8, $args = 1) { $GLOBALS['hooks'][$tag] = $func; }
 function run_replace($tag, ...$args) { return isset($GLOBALS['hooks'][$tag]) ? call_user_func_array($GLOBALS['hooks'][$tag], $args) : $args[0]; }

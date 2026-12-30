@@ -4,6 +4,7 @@
  *
  * common.php 를 읽는 순간에 메모리에서만 테마 이름을 바꾼다. 디스크의 파일과 DB 의 테마 설정은 그대로라서
  * 원래 사이트는 쓰던 테마로 계속 보인다. $config['cf_theme'] 자체를 바꿔야 theme/... 스킨의 경로까지 새 테마를 가리킨다.
+ * 정보 수정 화면은 코어가 최고관리자에게 열지 않으므로, 그 화면을 그릴 때만 보통 회원으로 낮춘다. 저장하는 화면은 낮추지 않아 코어가 그대로 막는다.
  * 코어의 최신글·문서 캐시도 쓰지 않는다. 캐시에는 그 화면의 주소가 들어가는데, 포트와 테마가 다른 미리보기끼리 같은 파일을 쓴다.
  */
 if (PHP_SAPI !== 'cli-server') {
@@ -45,7 +46,7 @@ final class G5PreviewWrapper
                 return @fopen($path, $mode);
             }
             $patched = preg_replace_callback(self::ANCHOR, function ($found) {
-                return '$config[\'cf_theme\'] = '.var_export(G5PreviewWrapper::$theme, true).'; g5_preview_leave_cache(); '.$found[0];
+                return '$config[\'cf_theme\'] = '.var_export(G5PreviewWrapper::$theme, true).'; g5_preview_leave_cache(); $is_admin = g5_preview_role(isset($is_admin) ? $is_admin : \'\'); '.$found[0];
             }, file_get_contents($path), 1, $count);
             if ($count !== 1) {
                 http_response_code(500);
@@ -101,6 +102,13 @@ final class G5PreviewNoCache
     public function get($key, $expired_time = 0) { return false; }
     public function save($key, $data, $ttl = 60, $raw = false) { return false; }
     public function delete($key) { return false; }
+}
+
+/** 정보 수정 화면과 그 앞의 비밀번호 확인에서만 최고관리자를 보통 회원으로 낮춘다. 권한을 올리는 일은 없다. */
+function g5_preview_role($is_admin)
+{
+    $lowered = array('/bbs/member_confirm.php', '/bbs/register_form.php');
+    return $is_admin === 'super' && in_array($_SERVER['SCRIPT_NAME'], $lowered, true) ? '' : $is_admin;
 }
 
 /** 코어의 hook 으로 캐시를 끊는다. 글을 썼을 때 그 게시판의 캐시를(실제 사이트의 것까지) 비우는 일만 대신 한다. */
