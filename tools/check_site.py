@@ -89,6 +89,8 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(ERROR, "overlap", where, f"글 위에 글이 겹쳤습니다: {', '.join(seen['overlap'])}"))
     if seen["covered"]:
         found.append(Finding(ERROR, "covered", where, f"단추나 사진이 글을 가렸습니다: {', '.join(seen['covered'])}"))
+    if seen["beneath"]:
+        found.append(Finding(ERROR, "beneath", where, f"본문의 맨 위가 머리 밑에 가렸습니다: {', '.join(seen['beneath'])}"))
     if seen["broken"]:
         found.append(Finding(WARN, "broken", where, f"짧은 낱말이 두 줄로 끊겼습니다: {', '.join(seen['broken'])}"))
     if seen["spill"]:

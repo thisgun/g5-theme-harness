@@ -7,7 +7,7 @@ from conftest import FRAME
 from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, search_pages, widths_for
 from check_site import PHP_ERROR
 
-CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "weak": [], "vanished": [], "overlap": [], "covered": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "stretched": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
+CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "weak": [], "vanished": [], "overlap": [], "covered": [], "beneath": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "stretched": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
 
 
 def codes(**changes):
@@ -27,6 +27,7 @@ def test_judges_each_problem():
     assert codes(stretched=["img.a 90×225"]) == {(ERROR, "stretched")}
     assert codes(overlap=["h2 「쿠폰」 ↔ p 「안내」"]) == {(ERROR, "overlap")}
     assert codes(covered=["p 「상품 이름」 ← button#cart"]) == {(ERROR, "covered")}
+    assert codes(beneath=["a 「분류」"]) == {(ERROR, "beneath")}
     assert codes(broken=["th 「전화번호」"]) == {(WARN, "broken")}
     assert codes(spill=["p 「둘째 줄」 → p#box"]) == {(ERROR, "spill")}
     assert codes(edge=["fieldset#a 16px"]) == {(WARN, "edge")}
@@ -261,6 +262,44 @@ def test_layers_that_do_not_hide_part_of_a_text_are_fine(browser):
         <p style="margin-bottom: -10px">바탕이 있는 다음 문단</p><p style="background: #eee">은 글자를 가리지 않는다</p>""")
 
     assert seen["covered"] == []
+
+
+HEADER = '<header class="gt-header" style="position: {}; top: 0; right: 0; left: 0; z-index: 9; height: 100px; background: {}"><a>메뉴</a></header>'
+PICTURE = '<img alt="" style="display: block; width: 300px; height: 300px" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">'
+
+
+@pytest.mark.parametrize("position, ground, body, block", [
+    ("sticky", "#fff", '<p id="path" style="margin: -20px 0 0">집 분류 경로</p>', "p#path"),
+    ("sticky", "#fff", f'<div style="margin-top: -20px">{PICTURE}</div>', "img"),
+    ("fixed", "#fff", '<p id="path" style="margin: 0">집 분류 경로</p>', "p#path"),
+    ("absolute", "transparent", f'{PICTURE}<h1 id="hero" style="position: absolute; top: 60px; margin: 0">첫 화면 제목</h1>', "h1#hero"),
+    ("sticky", "color-mix(in srgb, #fff 96%, transparent)", f'<div style="margin-top: -20px">{PICTURE}</div>', "img"),
+    ("sticky", "#fff", '<input id="word" placeholder="찾을 말" style="display: block; height: 44px; margin-top: -30px">', "input#word"),
+    ("sticky", "#fff", '<iframe id="clip" style="display: block; border: 0; margin-top: -30px"></iframe>', "iframe#clip"),
+])
+def test_measures_what_starts_beneath_the_header(browser, position, ground, body, block):
+    seen = measure(browser, f'<body style="margin: 0">{HEADER.format(position, ground)}<main id="container">{body}</main>')["beneath"]
+
+    assert len(seen) == 1 and seen[0].startswith(block)
+
+
+@pytest.mark.parametrize("position, ground, body", [
+    ("sticky", "#fff", '<p style="margin: 0">집 분류 경로</p>'),
+    ("absolute", "transparent", f'{PICTURE}<h1 style="position: absolute; top: 120px; margin: 0">첫 화면 제목</h1>'),  # 투명한 머리 밑에 사진을 까는 것은 일부러 한 짜임이다
+    ("fixed", "#fff", '<p style="margin: 0; padding-top: 100px">집 분류 경로</p><p style="position: fixed; top: 10px">떠 있는 안내</p>'),
+    ("sticky", "#fff", '<div style="position: absolute; top: 10px; z-index: 20; background: #fff">머리 위에 띄운 창</div>'),
+])
+def test_a_page_that_starts_below_the_header_is_fine(browser, position, ground, body):
+    assert measure(browser, f'<body style="margin: 0">{HEADER.format(position, ground)}<main id="container">{body}</main>')["beneath"] == []
+
+
+def test_a_header_that_follows_the_scroll_may_pass_over_text(browser):
+    page = browser.new_page(viewport={"width": 375, "height": 600})
+    page.set_content(f'<body style="margin: 0">{HEADER.format("sticky", "#fff")}<main id="container">' + "<p>글</p>" * 80 + "</main>")
+    page.evaluate("() => scrollTo(0, 300)")
+
+    assert page.evaluate(MEASURE)["beneath"] == []
+    page.close()
 
 
 def test_measures_a_short_word_cut_in_two(browser):

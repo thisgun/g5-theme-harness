@@ -146,6 +146,21 @@
     if (above(e, l.e, common) && !covered.has(l.e)) covered.set(l.e, quote(l) + ' ← ' + name(e));
   }
 
+  // 맨 위에서 이미 머리 밑에 들어간 본문. 스크롤하면 머리가 글 위를 지나가므로 맨 위에서만 잰다. 투명한 머리 밑에 까는 사진은 일부러 한 짜임이다
+  const beneath = new Map();
+  const head = document.querySelector('.gt-header');
+  if (head && shown(head) && scrollY < 1) {
+    const bar = head.getBoundingClientRect(), ground = rgb(getComputedStyle(head).backgroundColor);
+    const media = ground && ground[3] >= .5 ? ', img, video, iframe, canvas' : '';
+    const blocks = [...document.querySelectorAll(`#container :is(input, select, textarea${media})`)].filter(shown).map(e => ({ e, text: e.alt || e.placeholder || e.title || '그림이나 입력 칸', ...seenPart(e, e.getBoundingClientRect()) }));
+    for (const l of [...cores.filter(l => l.e.closest('#container')), ...blocks]) {
+      const w = Math.min(l.right, bar.right) - Math.max(l.left, bar.left), h = Math.min(l.bottom, bar.bottom) - Math.max(l.top, bar.top);
+      if (!(w >= 4 && h >= 3) || beneath.has(l.e)) continue; // 잘려서 보이지 않는 것은 자리가 없어 여기서 빠진다
+      let common = l.e; while (!common.contains(head)) common = common.parentElement;
+      if (above(head, l.e, common)) beneath.set(l.e, quote(l));
+    }
+  }
+
   // 띄어쓰기 없는 짧은 낱말이나 날짜가 두 줄로 끊긴 자리
   const broken = new Map();
   for (const l of lines) {
@@ -221,6 +236,7 @@
     vanished: vanished.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     overlap: [...overlap.values()].slice(0, 4),
     covered: [...covered.values()].slice(0, 4),
+    beneath: [...beneath.values()].slice(0, 4),
     broken: [...broken.values()].slice(0, 4),
     spill: [...spill.values()].slice(0, 4),
     edge: past.slice(0, 4).map(([e, over]) => name(e) + ' ' + Math.round(over) + 'px'),
