@@ -289,9 +289,10 @@
     });
   }
 
+  function won(text) { return Number(text.replace(/\D/g, '')); }
+
   // 코어의 목록 스킨은 정가와 판매가가 같아도 정가에 줄을 그어 할인처럼 보인다. 싸지 않은 상품의 정가는 뺀다
   function dropFalseDiscounts() {
-    function won(text) { return Number(text.replace(/\D/g, '')); }
     all('.sct_cost .sct_dict').forEach(function (before) {
       var listed = won(before.textContent);
       var now = won(before.parentNode.textContent.replace(before.textContent, ''));
@@ -299,9 +300,59 @@
     });
   }
 
+  // 상품 상세의 값: 싸졌으면 몇 퍼센트인지 적고, 싸지 않으면 정가 줄을 뺀다. 홈의 카드(main.gt.skin.php)처럼 내림한다
+  function setupItemPrice() {
+    var row = document.querySelector('.sit_ov_tbl .tr_price');
+    var before = row && row.previousElementSibling;
+    var strong = row && row.querySelector('strong');
+    if (!before || !strong) return;
+    var listed = won(before.querySelector('td').textContent);
+    var price = document.getElementById('it_price');
+    var now = price ? Number(price.value) : won(strong.textContent);
+    if (now >= listed) { before.remove(); return; }
+    var percent = Math.floor((listed - now) / listed * 100);
+    if (!(now > 0) || percent < 1) return;
+    var off = document.createElement('span');
+    off.className = 'gt-off';
+    off.innerHTML = '<span class="sound_only">할인율 </span>';
+    off.append(percent + '%');
+    strong.before(off, ' ');
+  }
+
+  // 상품 상세의 작은 사진: 코어는 70px 짜리를 주므로 이미 받은 큰 사진으로 바꾸고, 지금 보이는 사진을 표시한다
+  function setupItemPictures() {
+    var list = document.getElementById('sit_pvi_thumb');
+    var small = all('.img_thumb', list || document.createElement('ul'));
+    var big = all('#sit_pvi_big > a:not(#popup_item_image)');
+    var pairs = small.map(function (link, n) { return [link.querySelector('img'), big[n] && big[n].querySelector('img')]; });
+    if (!pairs.length || small.length !== big.length || !pairs.every(function (pair) { return pair[0] && pair[1]; })) return;
+    pairs.forEach(function (pair) { pair[0].src = pair[1].src; });
+    list.classList.add('is-sharp');
+    function mark() {
+      small.forEach(function (link, n) {
+        var on = big[n].classList.contains('visible');
+        link.classList.toggle('is-on', on);
+        if (on) link.setAttribute('aria-current', 'true'); else link.removeAttribute('aria-current');
+      });
+    }
+    var watcher = new MutationObserver(mark);
+    big.forEach(function (link) { watcher.observe(link, { attributes: true, attributeFilter: ['class'] }); });
+    mark();
+  }
+
+  // 기본 스킨은 관련 상품이 설명보다 먼저 나와, 사려는 상품을 다 읽기 전에 다른 상품이 끼어든다
+  function setupItemOrder() {
+    var info = document.getElementById('sit_info');
+    var related = document.getElementById('sit_rel');
+    if (info && related) info.after(related);
+  }
+
   function start() {
     setupMode();
     dropFalseDiscounts();
+    setupItemPrice();
+    setupItemPictures();
+    setupItemOrder();
     setupHeader();
     setupMenus();
     setupDialogs();

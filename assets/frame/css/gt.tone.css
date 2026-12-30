@@ -34,6 +34,7 @@
 /* 상품 상세 */
 #container :is(.sit_qty_minus, .sit_qty_plus) { border-color: var(--gt-line-strong); background: none; color: var(--gt-ink); }
 #container #btn_wish .btn_wish_num { background: none; color: var(--gt-ink-2); }
+#container .sit_ov_tbl .gt-off { color: var(--gt-sale); }
 #container .sit_sel_option { height: auto; max-height: 300px; }
 #container #sit_opt_added li, #container .sit_sel_option li { border-color: var(--gt-line); }
 #container #sit_ov #sit_opt_added { overflow: hidden; border-color: var(--gt-line); border-radius: var(--gt-radius); background: var(--gt-surface-2); }

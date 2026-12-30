@@ -7,7 +7,7 @@ from conftest import FRAME
 from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, search_pages, widths_for
 from check_site import PHP_ERROR
 
-CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "weak": [], "overlap": [], "covered": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "stretched": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
+CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "weak": [], "vanished": [], "overlap": [], "covered": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "stretched": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
 
 
 def codes(**changes):
@@ -497,6 +497,14 @@ def test_the_find_account_boxes_fit_a_phone(browser):
     html = '<div style="padding: 0 16px"><div id="find_info" class="new_win"><div class="new_win_con"><h3>이메일로 찾기</h3></div><div class="new_win_con"><h3>본인인증으로 찾기</h3></div></div></div>'
 
     assert measure(browser, framed(html, original))["overflow"] <= 1
+
+
+def test_finds_headings_that_vanish_inside_what_the_seller_wrote(browser):
+    html = '<style>#sit_inf h3 {position: absolute; font-size: 0; line-height: 0}</style><div id="sit_inf"><h3>상품 상세설명</h3><div id="sit_inf_explan"><h3 id="mine">첫 제목</h3><p>글</p></div></div>'
+    seen = measure(browser, html)["vanished"]
+
+    assert len(seen) == 1 and seen[0].startswith("h3#mine")  # 스킨이 숨긴 제 제목은 문제가 아니다
+    assert codes(vanished=seen) == {(ERROR, "vanished")}
 
 
 def test_what_a_closed_answer_holds_is_not_on_the_screen(browser):

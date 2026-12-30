@@ -34,6 +34,14 @@
 
 /* 분류 목록의 머리: 자리(분류 경로), 하위 분류, 정렬 */
 #container #sct_location { position: static; float: none; display: block; padding: 0; margin: -16px 0 20px; }
+/* 상품 상세의 분류 경로: 원본은 집 그림이 크고 칸마다 여백이 넓어 본문의 왼쪽 끝과 어긋난다 */
+#container #sct_location.view_location { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin: -16px 0 16px; }
+#container #sct_location.view_location::after { content: none; }
+#container .view_location .go_home { padding: 0 4px 0 0; font-size: 16px; line-height: 1; }
+#container #sct_location.view_location .dividing-line { font-size: 14px; line-height: 1; }
+#container .view_location .shop_select_to_html span { padding-right: 6px; padding-left: 6px; }
+#container .view_location .category_title { font-size: 14px; }
+#container .view_location .category_title i { font-size: 12px; }
 #container #sct_ct_1, #container .sct_ct { border: 0; padding: 0; background: none; }
 #container :is(#sct_ct_1, .sct_ct) ul { display: flex; flex-wrap: wrap; gap: 8px; }
 #container :is(#sct_ct_1, .sct_ct) li { float: none; width: auto; margin: 0; padding: 0; }
@@ -55,14 +63,41 @@
 #container #sit_pvi_thumb { float: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 #container #sit_pvi_thumb li { margin: 0; }
 #container #sit_pvi_thumb img { display: block; border-radius: min(4px, var(--gt-radius-s)); }
+/* 작은 사진을 큰 사진의 폭에 맞춘 다섯 칸으로. 코어의 작은 사진은 70px 이라 gt.frame.js 가 큰 것으로 바꾼 뒤에만 늘린다 */
+#container #sit_pvi_thumb.is-sharp { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+#container #sit_pvi_thumb.is-sharp img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+#container #sit_pvi_thumb .is-on img { border-color: var(--gt-ink); outline: 1px solid var(--gt-ink); outline-offset: -2px; }
 #container #sit_title { font-size: clamp(22px, 1.1rem + 1vw, 30px); letter-spacing: -0.02em; line-height: 1.35; word-break: keep-all; }
+#container #sit_desc { margin: 0 0 12px; color: var(--gt-ink-2); font-size: 15px; line-height: 1.6; word-break: keep-all; }
+/* 찜과 공유: 원본의 굵고 큰 그림이 상품 이름보다 먼저 보인다 */
+#container #sit_ov #btn_wish { float: none; width: auto; height: 24px; padding: 0; font-size: 14px; }
+#container #sit_ov #btn_wish i { color: var(--gt-ink); font-size: 18px; font-weight: 400; }
+#container #sit_btn_opt { display: flex; align-items: center; gap: 12px; }
+#container #sit_star_sns .btn_sns_share { float: none; width: 24px; height: 24px; padding: 0; font-size: 17px; }
+/* 값과 정보: 표의 줄마다 이름과 값을 나란히 놓고, 값이 가장 크게 보이게 한다. 할인율(.gt-off)은 gt.frame.js 가 넣는다 */
+#container .sit_info { margin: 16px 0 0; padding: 16px 0; }
+#container .sit_ov_tbl, #container .sit_ov_tbl tbody { display: block; }
+#container .sit_ov_tbl colgroup { display: none; }
+#container .sit_ov_tbl tr { display: grid; grid-template-columns: 104px minmax(0, 1fr); font-size: 14px; line-height: 1.5; }
+#container .sit_ov_tbl :is(th, td) { padding: 5px 0; }
+#container .sit_ov_tbl :is(tr:has(+ .tr_price), .tr_price) { position: relative; display: block; }
+#container .sit_ov_tbl :is(tr:has(+ .tr_price), .tr_price) th { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#container .sit_ov_tbl :is(tr:has(+ .tr_price), .tr_price) td { display: block; padding: 0; }
+#container .sit_ov_tbl tr:has(+ .tr_price) td { font-size: 15px; text-decoration: line-through; }
+#container .sit_ov_tbl .tr_price { margin: 0 0 12px; padding: 0 0 16px; }
+#container .sit_ov_tbl .tr_price .gt-off { margin-right: 6px; }
+#container .sit_ov_tbl .tr_price :is(strong, .gt-off) { font-size: clamp(26px, 1.3rem + 0.8vw, 32px); font-weight: 700; line-height: 1.3; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 #container #sit_ov .sit_opt_prc { width: auto; min-width: 100px; }
+#container #sit_ov .sit_info + #sit_sel_option { margin-top: 16px; } /* 옵션이 없는 상품 */
 #container #sit_ov_btn { display: flex; gap: 8px; }
+#container #sit_ov_btn::after { content: none; } /* 빈 칸 하나가 더 있어 단추가 오른쪽 끝에 닿지 않는다 */
 #container #sit_ov_btn > * { float: none; margin: 0; }
 #container #sit_ov_btn > button { flex: 1; width: auto; min-width: 0; }
 #container #sit_siblings { border: 0; }
 #container #sit_siblings a { margin-left: 0; margin-right: 0; }
 @media (min-width: 1024px) { #container #sit_ov_wrap { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; } }
+/* 옵션이 많으면 사진 아래가 길게 빈다. 사진이 다 들어가는 높이의 화면에서는(작은 사진이 한 줄일 때) 구매 칸을 따라 내려오게 한다 */
+@media (min-width: 1024px) and (min-height: 900px) { #container #sit_pvi:not(:has(#sit_pvi_thumb > :nth-child(6))) { position: sticky; top: calc(var(--gt-header-h) + 24px); align-self: start; } }
 /* 상세 설명과 따라오는 구매 상자. 좁은 화면은 위의 구매 상자와 겹치므로 접는다 */
 #container #sit_info { display: block; width: auto; min-height: 0; border: 0; }
 #container #sit_info :is(img, iframe, video) { max-width: 100%; }
@@ -81,12 +116,15 @@
 }
 /* 관련 상품: 여섯 칸 고정 슬라이더를 옆으로 미는 줄로 바꾼다. 슬라이더가 요소에 적는 폭과 자리를 덮으려면 !important 가 있어야 한다 */
 #container #sit_rel { padding: 12px 0 0; border: 0; } /* 위의 #sit_ov_from 이 아래에 선을 긋는다 */
+#container #sit_info + #sit_rel { margin-top: clamp(16px, 2vw, 32px); } /* gt.frame.js 가 설명 뒤로 옮긴 것 */
+#container #sit_info:has(+ #sit_rel) { margin-bottom: 0; }
 #container #sit_rel h2 { margin: 0 0 20px; font-size: 22px; text-align: left; }
 #container #sit_rel .bx-wrapper { max-width: none !important; }
 #container #sit_rel .bx-viewport { height: auto !important; overflow-x: auto !important; scroll-snap-type: x proximity; }
 #container #sit_rel .scr_10 { display: flex; gap: 16px; width: max-content !important; transform: none !important; }
 #container #sit_rel .scr_10 > li { float: none !important; width: clamp(140px, 18vw, 220px) !important; margin: 0 !important; scroll-snap-align: start; }
 #container #sit_rel :is(.bx-clone, .bx-controls) { display: none; }
+#container #sit_rel .sct_txt { word-break: keep-all; overflow-wrap: anywhere; }
 
 /* 주문·장바구니·마이페이지의 두 칸 짜임 */
 #container :is(.sod_left, .sod_right, #smb_my_ov, #smb_my_list) { float: none; display: block; width: auto; min-width: 0; margin: 0 0 24px; }
@@ -266,7 +304,7 @@
 
 /* 상세의 찜 개수: 하트 위에 겹쳐 둔 숫자를 옆으로 */
 #container #sit_ov #btn_wish { display: inline-flex; align-items: center; gap: 4px; }
-#container #btn_wish .btn_wish_num { position: static; min-width: 0; margin: 0; padding: 0; line-height: 1; }
+#container #btn_wish .btn_wish_num { position: static; min-width: 0; margin: 0; padding: 0; height: auto; font-size: 14px; font-weight: 500; line-height: 1; }
 
 /* 상세의 후기·문의 탭: 띄운 단추가 좁은 화면에서 별점과 날짜를 덮고, 문의의 날짜가 글자마다 꺾인다 */
 #container .sit_use_li_title { white-space: nowrap; }
@@ -414,6 +452,33 @@
 #container #ctt_con :is(th, td) { padding: 12px 10px; border: 0; border-bottom: 1px solid var(--gt-line); text-align: left; vertical-align: top; }
 #container #ctt_con a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 767px) { #container #ctt_con table:has(th + th + th + th, td + td + td + td) { display: block; overflow-x: auto; white-space: nowrap; } }
+
+/* 판매자가 편집기로 쓴 상품 설명과 배송·교환 안내. 원본은 스킨의 제목을 숨기려고 설명 안의 제목까지 크기를 0 으로 만들고, 목록과 표는 모양이 없다.
+   사진을 잘라 이어 붙인 설명이 많으므로 사진이 든 문단이 이어지면 그 사이를 붙이고, 사진을 나란히 놓으려고 쓴 표(이름 칸이 없는 표)에는 선을 긋지 않는다 */
+#container :is(#sit_inf, #sit_dvr, #sit_ex) { margin: 8px 0 0; font-size: 16px; line-height: 1.75; word-break: keep-all; overflow-wrap: break-word; } /* anywhere 는 표의 좁은 칸을 글자마다 끊는다 */
+#container #sit_dex > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 탭의 이름과 같은 말 */
+#container #sit_inf_explan { margin: 0 0 48px; line-height: inherit; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) > :first-child { margin-top: 0; }
+#container #sit_dvr + #sit_ex { margin-top: 40px; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) :is(h1, h2, h3, h4) { position: static; margin: 1.8em 0 0.6em; font-size: 17px; font-weight: 700; line-height: 1.45; }
+#container #sit_inf_explan :is(h1, h2, h3) { font-size: clamp(20px, 1.1rem + 0.5vw, 24px); letter-spacing: -0.02em; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) p { margin: 0 0 0.5em; } /* 줄마다 문단을 만드는 편집기가 있어 많이 벌리지 않는다 */
+#container #sit_inf_explan p:has(img):has(+ p img) { margin: 0; }
+#container #sit_inf_explan p img { vertical-align: top; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) :is(ul, ol) { margin: 0 0 1.2em; padding-left: 1.3em; list-style: disc; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) ol { list-style: decimal; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) li { margin: 0 0 0.35em; padding-left: 0.2em; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) table:has(> * > tr > th) { width: 100%; margin: 0 0 1.4em; border-collapse: collapse; border-top: 1px solid var(--gt-ink); font-size: 15px; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) table:has(> * > tr > th) > * > tr > :is(th, td) { padding: 12px 14px; border: 0; border-bottom: 1px solid var(--gt-line); line-height: 1.6; text-align: left; vertical-align: top; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) th { background: var(--gt-surface-2); font-weight: 600; }
+#container :is(#sit_inf_explan, #sit_dvr, #sit_ex) tr:has(> td) > th { width: 24%; }
+@media (max-width: 767px) { #container :is(#sit_inf_explan, #sit_dvr, #sit_ex) table:has(> * > tr > th):has(> * > tr > :nth-child(4)) { display: block; overflow-x: auto; white-space: nowrap; } }
+/* 상품 정보 고시: 이름이 숨어 설명과 붙어 보이고, 이름 칸이 표의 반을 넘는다 */
+#container #sit_inf > h3:has(+ #sit_inf_open) { position: static; margin: 0 0 12px; font-size: 17px; font-weight: 700; line-height: 1.45; }
+#container #sit_inf_open { table-layout: fixed; font-size: 14px; line-height: 1.6; }
+#container #sit_inf_open th { width: 24%; padding: 10px 14px; font-weight: 500; }
+#container #sit_inf_open td { padding: 10px 14px; }
+@media (max-width: 767px) { #container :is(#sit_inf_open th, #sit_inf_explan tr:has(> td) > th) { width: 36%; } }
 
 /* 게시판 그룹 화면: 원본은 폭과 상관없이 세 칸이라 휴대폰에서 글 제목이 몇 자씩 끊기고 「더보기」가 제목을 덮는다 */
 #container .latest_wr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 40px 32px; margin: 0; }

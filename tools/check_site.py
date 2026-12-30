@@ -83,6 +83,8 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(WARN, "weak", where, f"글자가 흐려 읽기 어렵습니다(명암비 3 미만): {', '.join(seen['weak'])}"))
     if seen["stretched"]:
         found.append(Finding(ERROR, "stretched", where, f"사진의 비율이 찌그러졌습니다: {', '.join(seen['stretched'])}"))
+    if seen["vanished"]:
+        found.append(Finding(ERROR, "vanished", where, f"본문에 쓴 글이 보이지 않습니다(글자 크기 0): {', '.join(seen['vanished'])}"))
     if seen["overlap"]:
         found.append(Finding(ERROR, "overlap", where, f"글 위에 글이 겹쳤습니다: {', '.join(seen['overlap'])}"))
     if seen["covered"]:

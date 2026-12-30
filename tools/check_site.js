@@ -207,6 +207,9 @@
     const kind = what && (what === '바탕' && leftover(e, c) ? name(e) : what + c); // 흰 바탕은 색이 모두 같으므로 자리마다 알린다
     if (what && !offTone.has(kind)) offTone.set(kind, name(e) + ' ' + what + ' ' + c);
   }
+  // 글쓴이가 본문에 쓴 글의 크기가 0 인 자리. 스킨이 제 제목을 숨기려고 쓴 규칙이 본문 안의 제목까지 숨긴다
+  const vanished = [...document.querySelectorAll(':is(#sit_inf_explan, #sit_dvr, #sit_ex, #bo_v_con, #ctt_con) *')].filter(e =>
+    e.checkVisibility() && !tucked(e) && lettered(e) && !/^(SCRIPT|STYLE)$/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 1);
   const inHead = [...document.querySelectorAll('.gt-header')].length;
   return {
     overflow: document.documentElement.scrollWidth - view,
@@ -215,6 +218,7 @@
     faint: between(0, 1.7).slice(0, 4).map(([e]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     weak: between(1.7, 3).filter(([e]) => lettered(e)).slice(0, 4).map(([e, ratio]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」 ' + ratio.toFixed(1)),
     stretched: stretched.slice(0, 4).map(i => name(i) + ' ' + i.clientWidth + '×' + i.clientHeight),
+    vanished: vanished.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     overlap: [...overlap.values()].slice(0, 4),
     covered: [...covered.values()].slice(0, 4),
     broken: [...broken.values()].slice(0, 4),
