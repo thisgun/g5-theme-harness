@@ -19,13 +19,13 @@ def quick(monkeypatch):
     monkeypatch.setattr(check_site, "SETTLE_MS", 10)
 
 
-def tour(browser, pages, shop=True, dark=False, change=None):
+def tour(browser, pages, shop=True, dark=False, change=None, cart=False):
     """change 는 연 주소의 목록을 받아 그때그때 다르게 답하는 함수다: 돌려준 것이 없으면 pages 대로 답한다."""
     page = browser.new_page()
     opened = serve(page, {"/bbs/login.php": LOGIN, "/in": IN, "/": IN, **pages})
     if change:
         page.route("http://site.test/**", lambda route: change(route, opened) or route.fallback())
-    result = check_member.look_around(page, BASE, "mine", "kim", "pw", None, shop, dark)
+    result = check_member.look_around(page, BASE, "mine", "kim", "pw", None, shop, dark, cart)
     page.close()
     return result, opened
 
@@ -161,6 +161,18 @@ def test_a_site_without_a_shop_is_not_asked_for_orders(browser):
     _, opened = tour(browser, {}, shop=False)
 
     assert not [path for path in opened if re.match("/shop/", path)]
+
+
+def test_the_order_form_is_seen_only_when_asked(browser, monkeypatch):
+    asked = []
+    monkeypatch.setattr(check_member, "look_at_orders", lambda page, base, items, theme, shots: asked.append(items) or [])
+    pages = {"/": IN + '<a href="/shop/item.php?it_id=9">상품</a>', "/shop/item.php?it_id=9": "상품"}
+
+    tour(browser, pages)
+    assert asked == []
+
+    tour(browser, pages, cart=True)
+    assert asked == [["/shop/item.php?it_id=9"]]
 
 
 def test_asks_for_the_login_through_the_environment(monkeypatch, capsys):

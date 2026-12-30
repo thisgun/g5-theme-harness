@@ -182,6 +182,7 @@ def test_a_narrow_cell_counts_without_its_padding(browser):
 def test_the_first_screens_are_seen_at_more_widths():
     assert set(widths_for("/shop/")) == set(widths_for("/")) == {*WIDTHS, 1280, 1024}
     assert widths_for("/shop/cart.php") == WIDTHS
+    assert set(widths_for("/shop/orderform.php#담은_뒤")) == {*WIDTHS, 1280, 1024}  # 두 칸으로 나뉘어 왼쪽 칸이 가장 좁은 폭
 
 
 def test_sees_a_broken_picture_that_loads_only_when_near(browser):

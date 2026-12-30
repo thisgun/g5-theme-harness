@@ -1,9 +1,11 @@
 """로그인해야 보이는 화면을 검사한다. 재는 법은 check_site.py 와 같다.
 
-    G5_ID=아이디 G5_PW=비밀번호 python tools/check_member.py <사이트 주소> --theme <테마 폴더 이름> [--no-shop] [--dark] [--engine webkit|firefox] [--shots <폴더>]
+    G5_ID=아이디 G5_PW=비밀번호 python tools/check_member.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--dark] [--engine webkit|firefox] [--shots <폴더>]
 
 마이페이지, 주문 내역과 상세, 위시리스트, 1:1 문의, 정보 수정, 글과 글쓰기, 그리고 작은 창으로 뜨는 쪽지·포인트·스크랩·쿠폰·배송지·프로필·메일·후기·상품 문의를 본다.
 로그인 정보는 환경 변수로만 받는다. 명령에 적으면 기록에 남는다. 주문과 문의가 있는 회원으로 돌려야 볼 것이 많다. 자료가 없는 화면은 건너뛴다.
+--cart 를 주면 주문서도 본다. 로그인한 주문서에는 배송지 목록, 쿠폰, 포인트처럼 손님에게 없는 칸이 있다. 장바구니가 비었을 때만 상품 하나를 담았다가 그것만 빼고, 담아 둔 것이 있으면 그대로 두고 그것으로 본다. 주문은 하지 않는다.
+회원의 장바구니는 어디서 로그인하든 하나라서, 같은 회원으로 --cart 를 함께 돌리지 않는다.
 저장하거나 보내지 않고, 읽은 것으로 바뀌지 않게 받은 쪽지는 열지 않는다. 다만 보기만 해도 코어에 남는 것이 있다: 최근 접속과 첫 로그인 포인트, 열어 본 글(12개까지)의 조회수, 읽을 때 포인트를 받는 게시판이면 깎인 포인트.
 화면 그림에는 그 회원의 이름, 주소, 전화가 찍히고 파일 이름에는 아이디가 들어간다. 저장소에 올리지 않는다.
 """
@@ -18,11 +20,19 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import check_site
-from check_site import ENGINES, ERROR, HEIGHT, ITEM, PHP_ERROR, SHOP, WARN, WIDTHS, EngineMissing, Finding, matching, measure_widths, next_pages, not_dark, open_browser, report, visit
+from check_site import (ENGINES, ERROR, HEIGHT, ITEM, PHP_ERROR, SHOP, WARN, WIDTHS, EngineMissing, Finding, item_to_buy, matching, measure_orders, measure_widths,
+                        next_pages, not_dark, open_browser, report, visit, visit_cart)
 from console import use_utf8
 
 LOGIN = "/bbs/login.php"
 CONFIRM = "/bbs/member_confirm.php?url=register_form.php"
+CART = "/shop/cart.php"
+# 장바구니에서 이 번호의 상품만 고른다. 고른 수를 낸다
+PICK = """number => {
+  const rows = [...document.querySelectorAll("input[name^='it_id[']")].map(e => [e.value === number, document.querySelector(`input[name="${e.name.replace('it_id', 'ct_chk')}"]`)]);
+  rows.forEach(([mine, box]) => { if (box) box.checked = mine; });
+  return rows.filter(([mine]) => mine).length;
+}"""
 PAGES = ["/", "/shop/", "/shop/mypage.php", "/shop/orderinquiry.php", "/shop/wishlist.php", "/bbs/qalist.php", "/bbs/qawrite.php", CONFIRM]
 WINDOWS = ["/bbs/memo.php?kind=recv", "/bbs/memo.php?kind=send", "/bbs/memo_form.php", "/bbs/point.php", "/bbs/scrap.php",
            "/shop/coupon.php", "/shop/orderaddress.php", "/bbs/profile.php?mb_id={id}", "/bbs/formmail.php?mb_id={id}&name={id}"]
@@ -98,13 +108,17 @@ def turned_away(page, base: str, path: str) -> str | None:
         page.remove_listener("dialog", dismiss)
 
 
+def item_number(item: str) -> str:
+    """상품 주소의 번호. 짧은 주소를 쓰는 사이트는 주소의 끝이 상품 번호다."""
+    parts = urlsplit(item)
+    return parse_qs(parts.query).get("it_id", [parts.path.rstrip("/").rpartition("/")[2]])[0]
+
+
 def item_windows(items: list[str]) -> list[str]:
-    """첫 상품의 후기 쓰기와 문의 쓰기 창. 짧은 주소를 쓰는 사이트는 주소의 끝이 상품 번호다."""
+    """첫 상품의 후기 쓰기와 문의 쓰기 창."""
     if not items:
         return []
-    parts = urlsplit(items[0])
-    number = parse_qs(parts.query).get("it_id", [parts.path.rstrip("/").rpartition("/")[2]])[0]
-    return [address + quote(number) for address in ITEM_WINDOWS]
+    return [address + quote(item_number(items[0])) for address in ITEM_WINDOWS]
 
 
 def measure_member_form(page, password: str, theme: str, shots: Path | None) -> list[Finding]:
@@ -126,7 +140,52 @@ def measure_member_form(page, password: str, theme: str, shots: Path | None) -> 
     return broken + measure_widths(page, label, theme, shots)
 
 
-def look_around(page, base: str, theme: str, member: str, password: str, shots: Path | None, shop: bool = True, dark: bool = False) -> tuple[list[Finding], list[str], list[str]]:
+def take_out(page, base: str, item: str) -> list[Finding]:
+    """시험으로 담은 상품만 장바구니에서 뺀다. 보는 동안 그 회원이 다른 곳에서 담은 것이 섞였을 수 있어 비우기를 쓰지 않는다."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    number = item_number(item)
+    try:
+        page.set_viewport_size({"width": WIDTHS[0], "height": HEIGHT})
+        page.goto(urljoin(base, CART), wait_until="load")
+        if page.evaluate(PICK, number):
+            with page.expect_navigation(wait_until="load"):
+                page.locator("button[onclick*='seldelete']").first.click()
+            page.goto(urljoin(base, CART), wait_until="load")
+        if not page.evaluate(PICK, number) and page.locator(".empty_table, #sod_bsk_act").count():
+            return []
+        reason = "선택삭제를 눌렀지만 남아 있습니다"
+    except PlaywrightError as error:
+        reason = str(error).splitlines()[0]
+    return [Finding(ERROR, "cart-left", CART, f"시험으로 담은 상품을 빼지 못했습니다. 그 회원의 장바구니를 확인하세요: {reason}")]
+
+
+def look_at_orders(page, base: str, items: list[str], theme: str, shots: Path | None) -> list[Finding]:
+    """회원의 장바구니와 주문서를 본다. 비었을 때만 하나를 담았다가 그것만 뺀다. 담아 둔 것은 그 회원의 것이라 건드리지 않는다."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    def accept(dialog):
+        dialog.accept()
+
+    page.set_viewport_size({"width": WIDTHS[0], "height": HEIGHT})
+    try:
+        page.goto(urljoin(base, CART), wait_until="load")
+        if page.locator(".empty_table").count():
+            item = item_to_buy(page, base, items)
+            return visit_cart(page, base, item, theme, shots, lambda *where: take_out(*where, item)) if item else [Finding(WARN, "cart", CART, "담아 볼 상품을 찾지 못해 주문서를 보지 못했습니다")]
+        if not page.locator("#sod_bsk_act").count():
+            return [Finding(ERROR, "cart", CART, "장바구니에 빈 목록도 주문하기도 없어 주문서를 보지 못했습니다")]
+        page.on("dialog", accept)
+        try:
+            return measure_orders(page, base, theme, shots)
+        finally:
+            page.goto(urljoin(base, CART), wait_until="load")  # 주문하기를 누르면 재고를 잡아 둔다. 장바구니를 다시 열면 코어가 되돌린다
+            page.remove_listener("dialog", accept)
+    except PlaywrightError as error:
+        return [Finding(ERROR, "cart", CART, f"장바구니와 주문서를 끝까지 보지 못했습니다: {str(error).splitlines()[0]}")]
+
+
+def look_around(page, base: str, theme: str, member: str, password: str, shots: Path | None, shop: bool = True, dark: bool = False, cart: bool = False) -> tuple[list[Finding], list[str], list[str]]:
     """로그인하고 회원의 화면을 차례로 본다. 지적, 본 주소, 건너뛴 주소를 낸다."""
     log_in(page, base, member, password)
     if dark and (light := not_dark(page)):
@@ -152,7 +211,10 @@ def look_around(page, base: str, theme: str, member: str, password: str, shots: 
     look(next_pages(page, base, hrefs, {}, shop))
     look([path.format(id=quote(member)) for path in WINDOWS])
     look([found[0] for pattern in DETAILS if (found := matching(hrefs, base, pattern))])
-    look(item_windows(matching(hrefs, base, ITEM)))
+    items = matching(hrefs, base, ITEM)
+    look(item_windows(items))
+    if cart:
+        findings.extend(look_at_orders(page, base, items, theme, shots))
     findings.extend(signed_out_on_the_way(page, base))
     return findings, seen, [f"{path} ({reason})" for path, reason in skipped.items()]
 
@@ -169,7 +231,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="로그인한 화면 검사. 아이디와 비밀번호는 환경 변수 G5_ID, G5_PW 로 준다")
     parser.add_argument("base")
     parser.add_argument("--theme", required=True)
-    parser.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
+    parts = parser.add_mutually_exclusive_group()
+    parts.add_argument("--cart", action="store_true", help="장바구니와 주문서도 본다. 비었으면 상품 하나를 담았다가 그것만 빼고, 담아 둔 것이 있으면 그대로 둔다(주문은 하지 않는다)")
+    parts.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
     parser.add_argument("--dark", action="store_true", help="어두운 화면으로 본다(gt.config.php 의 color_mode 를 켠 테마)")
     parser.add_argument("--engine", choices=ENGINES, default=ENGINES[0], help="여는 브라우저 엔진. 사파리는 webkit 이다")
     parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더. 회원의 개인정보가 찍힌다")
@@ -192,7 +256,7 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         page = browser.new_page(reduced_motion="reduce", color_scheme="dark" if args.dark else "light")
         try:
-            findings, seen, skipped = look_around(page, args.base.rstrip("/") + "/", args.theme, member, password, args.shots, not args.no_shop, args.dark)
+            findings, seen, skipped = look_around(page, args.base.rstrip("/") + "/", args.theme, member, password, args.shots, not args.no_shop, args.dark, args.cart)
         except LoginFailed as error:
             print(error, file=sys.stderr)
             return 2

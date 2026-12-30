@@ -394,3 +394,53 @@ def test_links_in_the_big_picture_keep_its_ink_when_the_screen_is_dark(browser):
     page.close()
 
     assert same and line == "underline"
+
+
+def test_the_scrap_button_grows_with_its_letters(browser):
+    core = "<style>#bo_v_share .btn { display: inline-block; box-sizing: border-box; width: 80px; height: 35px; padding: 0 10px; line-height: 35px; }</style>"  # 코어가 폭을 못박는다
+    opened = site(browser, core + '<div id="bo_v_share" style="font-size: 20px"><a class="btn btn_b03" href="#"><i style="display: inline-block; width: 20px"></i> 스크랩</a></div>', 375)
+
+    name, button = opened.evaluate("""() => {
+      const button = document.querySelector('.btn'), name = document.createRange();
+      name.selectNodeContents(button.lastChild);
+      return [name, button].map(e => e.getBoundingClientRect().toJSON());
+    }""")
+    opened.close()
+
+    assert name["height"] < 35 and name["right"] <= button["right"]  # 한 줄이고 단추 안에 있다
+
+
+ADDRESSES = """<style>#sod_frm table {width: 100%} #sod_frm .tbl_frm01 td {line-height: 45px} .btn_frmline {display: inline-block; height: 30px; padding: 0 10px; line-height: 30px}
+#sod_frm_taker .order_choice_place {position: relative; padding-left: 10px} #sod_frm_taker .tbl_frm01 .btn_frmline {position: absolute; top: 8px; right: 10px}</style>
+<div id="sod_frm"><section id="sod_frm_taker"><div class="tbl_frm01"><table><tr><td><div class="order_choice_place">
+<input type="radio" id="same"> <label for="same">주문자와 동일</label> <input type="radio" id="base"> <label for="base">기본배송지</label> <input type="radio" id="last"> <label for="last">최근배송지(우리 부모님 댁)</label>
+<input type="radio" id="new"> <label for="new">신규배송지</label> <a href="#" id="order_address" class="btn_frmline">배송지목록</a></div></td></tr></table></div></section></div>"""  # 코어가 단추를 오른쪽 위에 띄운다
+
+
+@pytest.mark.parametrize("width", [1440, 1024, 768, 375, 320])
+def test_a_member_can_pick_every_address_on_the_order_form(browser, width):
+    opened = site(browser, ADDRESSES, width)
+    apart, hidden = opened.evaluate("""() => {
+      const box = e => e.getBoundingClientRect(), at = e => [box(e).left + box(e).width / 2, box(e).top + box(e).height / 2];
+      const radios = [...document.querySelectorAll('input')], button = box(document.querySelector('#order_address'));
+      const meets = e => box(e).left < button.right && box(e).right > button.left && box(e).top < button.bottom && box(e).bottom > button.top;
+      return [radios.filter(e => Math.abs(at(e)[1] - at(e.labels[0])[1]) > 8).map(e => e.id), radios.flatMap(e => [e, e.labels[0]]).filter(meets).map(e => e.id || e.htmlFor)];
+    }""")
+    opened.close()
+
+    assert hidden == []  # 배송지목록 단추에 가리지 않는다
+    assert apart == []  # 동그라미와 이름이 다른 줄로 갈라지지 않는다
+
+
+POINTS = """<style>.sod_frm_point {padding: 10px; text-align: right} .sod_frm_point label {float: left; line-height: 30px} #od_temp_point {height: 30px}</style>
+<div class="sod_frm_mobile" id="sod_frm"><div class="sod_frm_point"><div id="use"><input type="hidden"><label for="od_temp_point">사용 포인트(100점 단위)</label> <input type="text" id="od_temp_point" value="0" size="30"> 점</div>
+<div id="sod_frm_pt_info"><span><strong>보유포인트</strong>5,000점</span></div></div></div>"""  # size 를 크게 줘 파이어폭스처럼 기본 폭이 넓은 입력 칸을 흉내 낸다
+
+
+@pytest.mark.parametrize("width", [375, 320])
+def test_the_points_to_use_stay_on_one_line_on_a_phone(browser, width):
+    opened = site(browser, POINTS, width)
+    row, field = opened.evaluate("['#use', '#od_temp_point'].map(s => document.querySelector(s).getBoundingClientRect().toJSON())")
+    opened.close()
+
+    assert row["height"] < 45 and field["width"] >= 72 and field["right"] < row["right"]

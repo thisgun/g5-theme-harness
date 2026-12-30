@@ -29,6 +29,7 @@ SETTLE_MS = 250
 ENGINES = ("chromium", "webkit", "firefox")  # webkit 은 사파리(아이폰의 모든 브라우저)와 같은 엔진이다
 # 코어의 편집기가 unload 를 써서 새 크롬이 글쓰기 화면마다 적는 말. 화면은 멀쩡하고 테마가 고칠 수 없다
 CORE_CONSOLE = "Permissions policy violation: unload is not allowed"
+ORDER_TIMEOUT_MS = 90000  # 주문서는 결제사의 스크립트를 바깥에서 불러와 첫 접속에 오래 걸릴 수 있다
 ADD_TIMEOUT_MS = 8000
 IMAGE_TIMEOUT_MS = 8000
 PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
@@ -155,7 +156,9 @@ def page_path(text: str) -> str:
 def widths_for(path: str) -> tuple[int, ...]:
     if WINDOW.search(path):
         return WINDOW_WIDTHS
-    return tuple(sorted({*WIDTHS, *MIDDLE_WIDTHS}, reverse=True)) if path in ("/", "/shop/") else WIDTHS
+    # 주문서는 두 칸으로 나뉘는 1024px 에서 왼쪽 칸이 가장 좁다
+    many = path in ("/", "/shop/") or path.startswith("/shop/orderform.php")
+    return tuple(sorted({*WIDTHS, *MIDDLE_WIDTHS}, reverse=True)) if many else WIDTHS
 
 
 def load_images(browser_page) -> None:
@@ -236,7 +239,7 @@ def measure_register_form(browser_page, theme: str, shots: Path | None) -> list[
 
 def measure_filled(browser_page, path: str, theme: str, shots: Path | None) -> list[Finding]:
     found = measure_widths(browser_page, path + "#담은_뒤", theme, shots)
-    return [Finding(f.level, f.code, f"{path} (담은 뒤)", f.detail) for f in found]
+    return [Finding(f.level, f.code, f.page.replace("#담은_뒤", " (담은 뒤)"), f.detail) for f in found]
 
 
 class EngineMissing(Exception):
@@ -265,7 +268,7 @@ def measure_phone_order(browser_page, base: str, theme: str, shots: Path | None)
         reduced_motion="reduce", storage_state=browser_page.context.storage_state(), color_scheme=browser_page.evaluate(SCHEME))
     try:
         phone = context.new_page()
-        phone.goto(urljoin(base, "/shop/orderform.php"), wait_until="load")
+        phone.goto(urljoin(base, "/shop/orderform.php"), wait_until="load", timeout=ORDER_TIMEOUT_MS)
         phone.wait_for_timeout(SETTLE_MS)
         if not phone.locator(".sod_frm_mobile").count():
             return [Finding(WARN, "cart", "/shop/orderform.php (휴대폰)", "휴대폰용 주문서가 나오지 않아 재지 못했습니다")]
@@ -360,17 +363,17 @@ def measure_orders(browser_page, base: str, theme: str, shots: Path | None) -> l
     found = measure_filled(browser_page, "/shop/cart.php", theme, shots)
     # 주문서는 장바구니의 주문하기를 거쳐야 열린다
     browser_page.set_viewport_size({"width": WIDTHS[0], "height": HEIGHT})
-    with browser_page.expect_navigation(wait_until="load"):
+    with browser_page.expect_navigation(wait_until="commit"):
         browser_page.locator("#sod_bsk_act button", has_text="주문").first.click()
-    browser_page.goto(urljoin(base, "/shop/orderform.php"), wait_until="load")
+    browser_page.goto(urljoin(base, "/shop/orderform.php"), wait_until="load", timeout=ORDER_TIMEOUT_MS)
     if "/shop/orderform.php" not in browser_page.url:
         return found + [Finding(WARN, "cart", "/shop/orderform.php", "주문서가 열리지 않아 재지 못했습니다")]
     found += measure_filled(browser_page, "/shop/orderform.php", theme, shots)
     return found + measure_phone_order(browser_page, base, theme, shots)
 
 
-def visit_cart(browser_page, base: str, item: str, theme: str, shots: Path | None) -> list[Finding]:
-    """상품 하나를 담아 장바구니와 주문서를 재고, 중간에 무엇이 잘못돼도 끝에 비운다. 주문은 하지 않는다."""
+def visit_cart(browser_page, base: str, item: str, theme: str, shots: Path | None, put_back=empty_cart) -> list[Finding]:
+    """상품 하나를 담아 장바구니와 주문서를 재고, 중간에 무엇이 잘못돼도 끝에 비운다(put_back). 주문은 하지 않는다."""
     from playwright.sync_api import Error as PlaywrightError
 
     messages: list[str] = []
@@ -387,7 +390,7 @@ def visit_cart(browser_page, base: str, item: str, theme: str, shots: Path | Non
     except PlaywrightError as error:
         found.append(Finding(ERROR, "cart", item, f"장바구니와 주문서를 끝까지 보지 못했습니다: {str(error).splitlines()[0]}"))
     finally:
-        found += empty_cart(browser_page, base)
+        found += put_back(browser_page, base)
         browser_page.remove_listener("dialog", accept)
     return found
 
