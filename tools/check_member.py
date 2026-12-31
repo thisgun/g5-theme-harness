@@ -3,7 +3,7 @@
     G5_ID=아이디 G5_PW=비밀번호 python tools/check_member.py <사이트 주소> --theme <테마 폴더 이름> [--cart | --no-shop] [--dark] [--engine webkit|firefox] [--shots <폴더>]
 
 마이페이지, 주문 내역과 상세, 위시리스트, 1:1 문의, 정보 수정, 글과 글쓰기, 그리고 작은 창으로 뜨는 쪽지·포인트·스크랩·쿠폰·배송지·프로필·메일·후기·상품 문의를 본다.
-로그인 정보는 환경 변수로만 받는다. 명령에 적으면 기록에 남는다. 주문과 문의가 있는 회원으로 돌려야 볼 것이 많다. 자료가 없는 화면은 건너뛴다.
+첫 화면에 그 테마가 나오지 않으면 로그인하지 않고 오류로 멈춘다. 로그인 정보는 환경 변수로만 받는다. 명령에 적으면 기록에 남는다. 주문과 문의가 있는 회원으로 돌려야 볼 것이 많다. 자료가 없는 화면은 건너뛴다.
 --cart 를 주면 주문서도 본다. 로그인한 주문서에는 배송지 목록, 쿠폰, 포인트처럼 손님에게 없는 칸이 있다. 장바구니가 비었을 때만 상품 하나를 담았다가 그것만 빼고, 담아 둔 것이 있으면 그대로 두고 그것으로 본다. 주문은 하지 않는다.
 회원의 장바구니는 어디서 로그인하든 하나라서, 같은 회원으로 --cart 를 함께 돌리지 않는다.
 저장하거나 보내지 않고, 읽은 것으로 바뀌지 않게 받은 쪽지는 열지 않는다. 다만 보기만 해도 코어에 남는 것이 있다: 최근 접속과 첫 로그인 포인트, 열어 본 글(12개까지)의 조회수, 읽을 때 포인트를 받는 게시판이면 깎인 포인트.
@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import check_site
 from check_site import (ENGINES, ERROR, HEIGHT, ITEM, PHP_ERROR, SHOP, WARN, WIDTHS, EngineMissing, Finding, item_to_buy, matching, measure_orders, measure_widths,
-                        next_pages, not_dark, open_browser, report, visit, visit_cart)
+                        next_pages, not_dark, not_shown, open_browser, report, visit, visit_cart)
 from console import use_utf8
 
 LOGIN = "/bbs/login.php"
@@ -186,7 +186,9 @@ def look_at_orders(page, base: str, items: list[str], theme: str, shots: Path | 
 
 
 def look_around(page, base: str, theme: str, member: str, password: str, shots: Path | None, shop: bool = True, dark: bool = False, cart: bool = False) -> tuple[list[Finding], list[str], list[str]]:
-    """로그인하고 회원의 화면을 차례로 본다. 지적, 본 주소, 건너뛴 주소를 낸다."""
+    """그 테마가 나오는지 보고 로그인해 회원의 화면을 차례로 본다. 지적, 본 주소, 건너뛴 주소를 낸다."""
+    if stop := not_shown(page, base, theme):  # 엉뚱한 사이트에 비밀번호를 넣지 않는다
+        return stop, [], []
     log_in(page, base, member, password)
     if dark and (light := not_dark(page)):
         return light, ["/"], []

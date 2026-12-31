@@ -9,7 +9,8 @@ from test_check_site import serve
 BASE = "http://site.test/"
 LOGIN = """<form name="flogin" onsubmit="location.href = this.mb_id.value + this.mb_password.value === 'kimpw' ? '/in' : '/bbs/login.php'; return false">
   <input id="login_id" name="mb_id"><input id="login_pw" name="mb_password"><button type="submit">로그인</button></form>"""
-IN = '<a href="/bbs/logout.php">로그아웃</a>'
+STYLE = "/theme/mine/css/default.css"
+IN = f'<link rel="stylesheet" href="{STYLE}"><a href="/bbs/logout.php">로그아웃</a>'
 AWAY = "<script>alert('자료가 없습니다.'); location.replace('/in')</script>"
 
 
@@ -17,12 +18,13 @@ AWAY = "<script>alert('자료가 없습니다.'); location.replace('/in')</scrip
 def quick(monkeypatch):
     """여기서는 무엇을 여는지만 본다. 폭마다 자리 잡기를 기다리지 않는다"""
     monkeypatch.setattr(check_site, "SETTLE_MS", 10)
+    monkeypatch.setattr(check_site, "SHOWN_TIMEOUT_MS", 1000)
 
 
 def tour(browser, pages, shop=True, dark=False, change=None, cart=False):
     """change 는 연 주소의 목록을 받아 그때그때 다르게 답하는 함수다: 돌려준 것이 없으면 pages 대로 답한다."""
     page = browser.new_page()
-    opened = serve(page, {"/bbs/login.php": LOGIN, "/in": IN, "/": IN, **pages})
+    opened = serve(page, {"/bbs/login.php": LOGIN, "/in": IN, "/": IN, STYLE: "", **pages})
     if change:
         page.route("http://site.test/**", lambda route: change(route, opened) or route.fallback())
     result = check_member.look_around(page, BASE, "mine", "kim", "pw", None, shop, dark, cart)
@@ -37,7 +39,7 @@ def test_small_windows_are_seen_at_their_own_width():
 
 def test_a_wrong_password_stops_the_check(browser):
     page = browser.new_page()
-    serve(page, {"/bbs/login.php": LOGIN})
+    serve(page, {"/": IN, STYLE: "", "/bbs/login.php": LOGIN})
 
     with pytest.raises(check_member.LoginFailed) as error:
         check_member.look_around(page, BASE, "mine", "kim", "wrong", None)
@@ -48,7 +50,7 @@ def test_a_wrong_password_stops_the_check(browser):
 def test_a_login_form_it_cannot_use_does_not_leak_what_it_typed(browser, monkeypatch):
     monkeypatch.setattr(check_member, "WAIT_MS", 200)
     page = browser.new_page()
-    serve(page, {"/bbs/login.php": '<input id="login_id"><input id="login_pw" readonly>'})
+    serve(page, {"/": IN, STYLE: "", "/bbs/login.php": '<input id="login_id"><input id="login_pw" readonly>'})
 
     with pytest.raises(check_member.LoginFailed) as error:
         check_member.look_around(page, BASE, "mine", "kim", "s3cret-pw", None)
@@ -95,6 +97,13 @@ def test_a_login_that_runs_out_on_the_way_is_an_error(browser):
 
 def test_dark_asked_from_a_theme_without_it_is_an_error(browser):
     assert codes(tour(browser, {}, dark=True)[0][0]) == {("dark", "/")}
+
+
+def test_does_not_log_in_to_a_site_that_shows_another_theme(browser):
+    (found, _, _), opened = tour(browser, {"/": IN.replace("mine", "basic")})
+
+    assert codes(found) == {("theme", "/")}
+    assert "/bbs/login.php" not in opened
 
 
 def test_the_report_hides_who_logged_in():

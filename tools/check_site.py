@@ -8,6 +8,7 @@
 어두운 화면이 있는 테마는 --dark 로 한 번 더 돌린다. 로그인해야 보이는 화면은 check_member.py 가 본다.
 --engine 은 여는 브라우저를 바꾼다(webkit 은 사파리 계열). 다 만든 뒤 두 엔진으로 한 번씩 더 돌린다.
 쇼핑몰을 쓰지 않는 사이트는 --no-shop 으로 쇼핑몰 화면을 뺀다. 손님이 쓸 수 있는 게시판이면 글쓰기 화면도 본다(쓰지는 않는다).
+첫 화면에 --theme 의 테마가 나오지 않으면(주소나 포트가 틀렸거나 다른 테마가 켜진 사이트) 다른 화면을 열지 않고 오류로 멈춘다.
 오류가 하나라도 있으면 1 로 끝난다.
 """
 from __future__ import annotations
@@ -34,6 +35,7 @@ ENGINES = ("chromium", "webkit", "firefox")  # webkit 은 사파리(아이폰의
 CORE_CONSOLE = "Permissions policy violation: unload is not allowed"
 ORDER_TIMEOUT_MS = 90000  # 주문서는 결제사의 스크립트를 바깥에서 불러와 첫 접속에 오래 걸릴 수 있다
 ADD_TIMEOUT_MS = 8000
+SHOWN_TIMEOUT_MS = 5000  # 첫 화면이 다른 주소로 넘기는 사이트는 넘어간 화면까지 기다려야 테마가 보인다
 IMAGE_TIMEOUT_MS = 8000
 PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 ERROR, WARN = "오류", "주의"
@@ -58,6 +60,8 @@ ITEM, LIST, BOARD, POST = DISCOVER
 # 게시판 그룹 화면은 화면의 링크로는 잘 이어지지 않아, 새글 화면의 그룹 고르개에서 주소를 만든다
 GROUP = r"/bbs/group\.php\?gr_id="
 GROUPS = "() => [...document.querySelectorAll('select[name=gr_id] option')].filter(o => o.value).map(o => new URL('/bbs/group.php?gr_id=' + encodeURIComponent(o.value), location.href).href)"
+# 화면이 부르는 스타일의 테마. 링크나 그림의 주소에 이름만 나온 것은 세지 않는다
+THEMES = r"""() => [...new Set([...document.querySelectorAll('link[rel~=stylesheet][href]')].map(e => e.href.match(/\/theme\/([^/]+)\//)).filter(Boolean).map(m => m[1]))]"""
 SCHEME = "() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'"  # 지금 보고 있는 화면이 밝은 쪽인지
 MAX_PEEKS = 12  # 살 수 있는 상품, 읽을 수 있는 글, 갤러리 게시판을 찾느라 열어 보는 화면 수
 WORD = re.compile(r"[가-힣A-Za-z]{2,}")
@@ -489,6 +493,41 @@ def look_around(page, base: str, theme: str, extra: list[str], shots: Path | Non
     return findings, seen, skipped, hrefs
 
 
+def not_shown(browser_page, base: str, theme: str) -> list[Finding]:
+    """첫 화면을 열어 그 테마가 나오는지 본다. 나오지 않으면 그 까닭을 낸다. 그대로 재면 엉뚱한 사이트를 보고 오류가 없다고 알리게 된다."""
+    from playwright.sync_api import Error as PlaywrightError
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    top = urljoin(base, "/")  # 다른 화면을 모두 여기서부터 연다
+    status, failed = 0, ""
+    try:
+        response = browser_page.goto(top, wait_until="domcontentloaded")
+        status = response.status if response else 0
+    except PlaywrightError as error:
+        failed = str(error).splitlines()[0]  # 열리자마자 다른 주소로 넘기는 첫 화면도 여기로 온다. 넘어간 화면을 기다려 본다
+    try:
+        browser_page.wait_for_function(f"theme => ({THEMES})().includes(theme)", arg=theme, timeout=SHOWN_TIMEOUT_MS)
+        if urlsplit(browser_page.url).netloc == urlsplit(top).netloc:
+            return []
+        return [Finding(ERROR, "theme", "/", f"첫 화면이 다른 주소로 넘깁니다: {browser_page.url}. 그 주소로 검사하세요")]
+    except PlaywrightTimeout:
+        pass  # 나오지 않았다. 아래에서 까닭을 찾는다
+    except PlaywrightError as error:
+        failed = failed or str(error).splitlines()[0]
+    if failed and urlsplit(browser_page.url).netloc != urlsplit(top).netloc:
+        return [Finding(ERROR, "load", "/", failed)]
+    if status >= 400:
+        return [Finding(ERROR, "status", "/", f"HTTP {status}")]
+    try:
+        themes, title, html = browser_page.evaluate(THEMES), browser_page.title().strip()[:40], browser_page.content()
+    except PlaywrightError as error:
+        return [Finding(ERROR, "load", "/", failed or str(error).splitlines()[0])]
+    if PHP_ERROR.search(html):
+        return [Finding(ERROR, "php", "/", "PHP 경고나 오류가 화면에 나옵니다")]
+    seen = f"나온 테마: {', '.join(themes)}" if themes else "테마의 스타일이 하나도 없습니다"
+    return [Finding(ERROR, "theme", "/", f"{theme} 테마가 {top} 에 나오지 않아 검사를 멈춥니다. {seen}, 화면 제목: {title or '없음'}. 주소와 포트가 맞는지, 그 테마가 켜져 있는지 보세요")]
+
+
 def not_dark(browser_page) -> list[Finding]:
     """어두운 화면으로 보기로 했는데 지금 화면이 밝으면 그 지적을 낸다."""
     if browser_page.evaluate("() => document.documentElement.dataset.theme") == "dark":
@@ -503,11 +542,9 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
         browser = open_browser(play, engine)
         # 움직임을 줄이면 등장 전이라 숨은 내용 때문에 잘못 재지 않는다
         page = browser.new_page(reduced_motion="reduce", color_scheme="dark" if dark else "light")
-        if dark:
-            page.goto(base, wait_until="domcontentloaded")
-            if light := not_dark(page):
-                browser.close()
-                return light, 1, []
+        if stop := not_shown(page, base, theme) or (not_dark(page) if dark else []):
+            browser.close()
+            return stop, 0, []
         findings, seen, skipped, hrefs = look_around(page, base, theme, extra, shots, only, shop)
         if cart:
             given = [p for p in extra if re.search(ITEM, p)]

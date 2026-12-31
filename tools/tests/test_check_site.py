@@ -1,9 +1,14 @@
 import io
+import os
+import subprocess
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import check_site
 import pytest
-from conftest import FRAME
+from conftest import FRAME, ROOT
 from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, search_pages, widths_for
 from check_site import PHP_ERROR
 
@@ -643,3 +648,109 @@ def test_boards_of_a_group_have_room_on_a_phone(browser):
     assert len({top for _, top, _ in wide[:3]}) == 1 and wide[3][0] == wide[0][0] and len({width for _, _, width in wide}) == 1
     assert badge != "rgb(233, 239, 245)" and lock != "rgb(203, 227, 232)"
     assert box == "rgb(251, 249, 244)"  # 테마의 --gt-raised. 먼저 복제한 테마의 스킨에는 흰색이 박혀 있다
+
+
+def styled(theme):
+    return f'<link rel="stylesheet" href="/theme/{theme}/css/default.css">'
+
+
+def first_look(browser, pages, wait=300, base="http://site.test/"):
+    page = browser.new_page()
+    serve(page, pages)
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(check_site, "SHOWN_TIMEOUT_MS", wait)
+        found = check_site.not_shown(page, base, "mine")
+    page.close()
+    return found
+
+
+def test_a_site_that_shows_the_asked_theme_is_looked_at(browser):
+    assert first_look(browser, {"/": styled("mine")}) == []
+
+
+def test_looks_at_the_place_the_other_pages_are_opened_from(browser):
+    # 검사는 늘 주소의 맨 위에서 /bbs/login.php 같은 화면을 연다. 하위 폴더만 보고 믿으면 맨 위의 다른 사이트에 비밀번호를 넣게 된다
+    (found,) = first_look(browser, {"/g5/": styled("mine"), "/": styled("basic")}, base="http://site.test/g5/")
+
+    assert found.code == "theme" and "http://site.test/ " in found.detail
+
+
+def test_a_home_that_sends_you_to_another_site_is_an_error_even_with_the_same_theme(browser):
+    page = browser.new_page()
+    serve(page, {"/": "<script>location.replace('http://other.test/')</script>"})
+    page.route("http://other.test/**", lambda route: route.fulfill(status=200, content_type="text/html", body=styled("mine")))
+    (found,) = check_site.not_shown(page, "http://site.test/", "mine")
+    page.close()
+
+    assert found.level == ERROR and "http://other.test/" in found.detail
+
+
+@pytest.mark.parametrize("home", ["<script>location.replace('/shop/')</script>", """<body onload="location.href = '/shop/'">""", '<meta http-equiv="refresh" content="0;url=/shop/">'])
+def test_a_home_that_sends_you_on_is_judged_by_where_it_leads(browser, home):
+    assert first_look(browser, {"/": home, "/shop/": styled("mine")}, wait=5000) == []
+    assert [f.code for f in first_look(browser, {"/": home, "/shop/": styled("basic")}, wait=1000)] == ["theme"]
+
+
+def test_a_site_that_shows_another_theme_is_an_error_that_names_it(browser):
+    (found,) = first_look(browser, {"/": "<title>남의 집</title>" + styled("basic") + styled("mine-next")})
+
+    assert (found.level, found.code, found.page) == (ERROR, "theme", "/")
+    assert all(word in found.detail for word in ("mine ", "basic", "mine-next", "남의 집"))
+
+
+def test_a_page_that_only_mentions_the_theme_does_not_show_it(browser):
+    body = '<a href="/theme/mine/css/default.css">mine</a><img src="/theme/mine/img/logo.png"><link rel="icon" href="/theme/mine/favicon.ico">'
+
+    assert [f.code for f in first_look(browser, {"/": body})] == ["theme"]
+
+
+def test_a_home_that_does_not_open_says_so_instead_of_blaming_the_theme(browser, monkeypatch):
+    assert [(f.code, f.detail) for f in first_look(browser, {})] == [("status", "HTTP 404")]
+    assert [f.code for f in first_look(browser, {"/": "<b>Fatal error</b>: 무엇 in <b>/a.php</b> on line <b>3</b>"})] == ["php"]
+
+    page = browser.new_page()
+    page.route("http://site.test/**", lambda route: route.abort())
+    monkeypatch.setattr(check_site, "SHOWN_TIMEOUT_MS", 300)
+    assert [f.code for f in check_site.not_shown(page, "http://site.test/", "mine")] == ["load"]
+    page.close()
+
+
+def test_a_broken_home_of_the_asked_theme_is_still_looked_at(browser):
+    # 그 테마가 나왔으면 멈추지 않는다. 오류는 이어서 그 화면을 재는 쪽이 적는다
+    assert first_look(browser, {"/": styled("mine") + "<b>Warning</b>: 무엇 in <b>/a.php</b> on line <b>3</b>"}) == []
+
+
+@pytest.fixture
+def wrong_site():
+    """검사할 포트에 떠 있는 남의 사이트. 받은 요청을 적어 둔다."""
+    asked = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+            self.wfile.write('<title>남의 집</title><h1>멀쩡한 화면</h1><form name="flogin"><input id="login_id"><input id="login_pw"><button type="submit">로그인</button></form>'.encode())
+
+        do_POST = do_GET
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield SimpleNamespace(base=f"http://127.0.0.1:{server.server_port}", asked=asked)
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.mark.parametrize("tool, more", [("check_site.py", ["--dark"]), ("check_member.py", [])])
+def test_the_check_stops_at_the_door_of_a_wrong_site(browser, wrong_site, tool, more):
+    """browser 는 Playwright 가 없을 때 건너뛰려고 받는다. 회원 검사는 남의 사이트에 비밀번호를 넣기 전에 멈춰야 한다."""
+    env = {**os.environ, "G5_ID": "kim", "G5_PW": "s3cret-pw"}
+    done = subprocess.run([sys.executable, str(ROOT / "tools" / tool), wrong_site.base, "--theme", "mine", *more], env=env, capture_output=True, encoding="utf-8", timeout=60)
+
+    assert done.returncode == 1, done.stderr
+    assert "[오류] theme: /" in done.stdout and "화면 0개, 오류 1, 주의 0" in done.stdout
+    assert {path for path in wrong_site.asked if path != "/favicon.ico"} == {"/"}
