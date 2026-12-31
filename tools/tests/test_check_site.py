@@ -754,3 +754,17 @@ def test_the_check_stops_at_the_door_of_a_wrong_site(browser, wrong_site, tool, 
     assert done.returncode == 1, done.stderr
     assert "[오류] theme: /" in done.stdout and "화면 0개, 오류 1, 주의 0" in done.stdout
     assert {path for path in wrong_site.asked if path != "/favicon.ico"} == {"/"}
+
+
+@pytest.mark.parametrize("path, name", [
+    ("/", "home"),
+    ("/bbs/profile.php?mb_id=kim", "bbs_profile_php_mb_id"),
+    ("/bbs/formmail.php?mb_id=kim&name=%EA%B9%80", "bbs_formmail_php_mb_id_name"),
+    ("/bbs/memo_form.php?me_recv_mb_id=kim", "bbs_memo_form_php_me_recv_mb_id"),
+    ("/shop/orderinquiryview.php?od_id=20261231&uid=abc", "shop_orderinquiryview_php_od_id_uid"),
+    ("/bbs/board.php?bo_table=free&wr_id=3", "bbs_board_php_bo_table_free_wr_id_3"),
+    ("/bbs/memo.php?kind=send", "bbs_memo_php_kind_send"),
+    ("/shop/cart.php#담은_뒤", "shop_cart_php_담은_뒤"),
+])
+def test_a_picture_name_tells_the_screen_but_not_whose_it_is(path, name):
+    assert check_site.shot_name(path) == name

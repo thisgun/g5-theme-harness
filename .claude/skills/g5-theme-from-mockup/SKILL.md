@@ -86,7 +86,7 @@ python tools/preview.py <설치 폴더> <새 이름> --php <php> --port 8750
 ```bash
 python tools/check_theme.py <설치 폴더> <새 이름> --php <php>
 python tools/check_site.py http://127.0.0.1:8750 --theme <새 이름> --cart --shots _workspace/<새 이름>/shots
-G5_ID=<아이디> G5_PW=<비밀번호> python tools/check_member.py http://127.0.0.1:8750 --theme <새 이름> --cart --shots _workspace/<새 이름>/shots-member
+G5_ID=<아이디> G5_PW=<비밀번호> python tools/check_member.py http://127.0.0.1:8750 --theme <새 이름> --cart
 ```
 
 - 「…에 나오지 않아 검사를 멈춥니다」(`theme`)는 화면의 문제가 아니라 엉뚱한 사이트를 열었다는 뜻이다. 함께 적힌 나온 테마와 화면 제목을 보고 주소와 포트를 고친다. 미리보기가 켜지지 않았거나 그 포트를 다른 프로그램이 쓰는 때가 많다. 하위 폴더에 설치한 사이트(`http://주소/폴더/`)는 두 검사가 열지 못하니 미리보기 주소로 돌린다. `check_member.py`는 이때 로그인하지 않는다. 이 오류로 끝난 검사는 아무 화면도 재지 않은 것이다(「화면 0개」).

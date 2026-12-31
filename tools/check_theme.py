@@ -22,12 +22,13 @@ from pathlib import Path
 
 from clone_theme import ORIGIN_FILE, digest, read_text, source_files
 from console import use_utf8
+from php_text import has_code, without_comments
 
 ERROR, WARN = "오류", "주의"
 PAGE_COLOR = re.compile(r"--gt-surface:\s*([^;]+);")  # 첫 값이 밝은 화면의 것이다
 LIGHT_PAGE, NEAR_WHITE = 200, 254  # 평균이 앞의 값보다 밝고 가장 어두운 채널이 뒤의 값보다 낮으면, 밝지만 흰색은 아니다
 
-# 파일마다 꼭 남아 있어야 하는 것: (찾을 글, 없으면 무엇이 안 되는지)
+# 파일마다 꼭 남아 있어야 하는 것: (찾을 글, 없으면 무엇이 안 되는지). PHP 주석 안의 것은 세지 않고, 따옴표와 빈칸은 달라도 된다
 CALLED_PARTS = [
     ("head.sub.php", "inc/login.head.php", "로그인 화면에 머리와 꼬리가 나오지 않습니다"),
     ("tail.sub.php", "inc/login.tail.php", "로그인 화면에 머리와 꼬리가 나오지 않습니다"),
@@ -85,17 +86,17 @@ def check_required(theme: Path) -> list[Finding]:
             found.append(Finding(ERROR, "missing-file", path, "파일이 없습니다"))
             continue
         text = read_text(theme / path)
-        found += [Finding(ERROR, "missing-hook", path, f"{needle} 이(가) 없습니다. {why}") for needle, why in rules if needle not in text]
+        found += [Finding(ERROR, "missing-hook", path, f"{needle} 이(가) 없습니다. {why}") for needle, why in rules if not has_code(text, needle)]
     for path, part, why in CALLED_PARTS:
         # 그 파일이 없는 옛 테마는 빼고, 새 틀의 파일만 옮기고 부르는 줄을 빠뜨린 테마를 잡는다
-        if (theme / part).is_file() and (theme / path).is_file() and part not in read_text(theme / path):
+        if (theme / part).is_file() and (theme / path).is_file() and not has_code(read_text(theme / path), part):
             found.append(Finding(ERROR, "missing-hook", path, f"{part} 을(를) 부르지 않습니다. {why}"))
     return found
 
 
 def check_config(theme: Path) -> list[Finding]:
     text = read_text(theme / "theme.config.php") if (theme / "theme.config.php").is_file() else ""
-    if not re.search(r"define\(\s*'G5_THEME_DEVICE'\s*,\s*'pc'\s*\)", text):
+    if not has_code(text, "define('G5_THEME_DEVICE', 'pc')"):
         return [Finding(ERROR, "device", "theme.config.php", "G5_THEME_DEVICE 가 'pc' 가 아닙니다. 휴대폰에서 이 테마에 없는 모바일 화면을 찾습니다")]
     return []
 
@@ -129,7 +130,7 @@ def check_text(theme: Path) -> list[Finding]:
         # sans-serif 는 고딕이다
         if file.suffix == ".css" and SERIF.search(text.replace("sans-serif", "")):
             found.append(Finding(WARN, "serif-font", path, "명조 글꼴을 씁니다. 글자는 모두 Pretendard 가 기본입니다"))
-        if file.suffix == ".php" and not GUARD.search(text):
+        if file.suffix == ".php" and not GUARD.search(without_comments(text)):
             found.append(Finding(ERROR, "direct-access", path, "주소로 바로 열 수 있습니다. 첫 줄에 _GNUBOARD_ 검사를 넣으세요"))
     return found
 

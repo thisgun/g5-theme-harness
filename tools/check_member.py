@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import check_site
 from check_site import (ENGINES, ERROR, HEIGHT, ITEM, PHP_ERROR, SHOP, WARN, WIDTHS, EngineMissing, Finding, item_to_buy, matching, measure_orders, measure_widths,
-                        next_pages, not_dark, not_shown, open_browser, report, visit, visit_cart)
+                        next_pages, not_dark, not_shown, open_browser, report, visit, visit_cart, without_values)
 from console import use_utf8
 
 LOGIN = "/bbs/login.php"
@@ -222,11 +222,8 @@ def look_around(page, base: str, theme: str, member: str, password: str, shots: 
 
 
 def without_names(findings: list[Finding], skipped: list[str]) -> tuple[list[Finding], list[str]]:
-    """화면에 적을 결과에서 회원의 아이디와 주문의 열쇠를 가린다. 결과는 보고나 자동 시험의 기록에 옮겨지기 쉽다."""
-    def hide(text: str) -> str:
-        return re.sub(r"\b(mb_id|name|uid)=[^&\s)]+", r"\1=…", text)
-
-    return [replace(found, page=hide(found.page)) for found in findings], [hide(line) for line in skipped]
+    """화면에 적을 결과에서 회원의 아이디와 주문의 열쇠를 가린다."""
+    return [replace(found, page=without_values(found.page)) for found in findings], [without_values(line) for line in skipped]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -238,7 +235,7 @@ def main(argv: list[str] | None = None) -> int:
     parts.add_argument("--no-shop", action="store_true", help="쇼핑몰을 쓰지 않는 사이트: 쇼핑몰 화면을 보지 않는다")
     parser.add_argument("--dark", action="store_true", help="어두운 화면으로 본다(gt.config.php 의 color_mode 를 켠 테마)")
     parser.add_argument("--engine", choices=ENGINES, default=ENGINES[0], help="여는 브라우저 엔진. 사파리는 webkit 이다")
-    parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더. 회원의 개인정보가 찍힌다")
+    parser.add_argument("--shots", type=Path, help="화면 그림을 남길 폴더. 파일 이름에는 아이디가 없지만 그림에는 회원의 이름, 연락처, 주소가 찍힌다. 꼭 볼 때만 쓰고, 다 보면 지운다")
     args = parser.parse_args(argv)
     use_utf8()
     member, password = os.environ.get("G5_ID", ""), os.environ.get("G5_PW", "")

@@ -82,10 +82,23 @@ def test_never_overwrites_an_existing_theme(install):
     assert tree(install) == before
 
 
-@pytest.mark.parametrize("name", ["", "../x", "내테마", "-x", "A", "a/b"])
+@pytest.mark.parametrize("name", ["", "../x", "내테마", "-x", "A", "Ab", "myTheme", "a/b"])
 def test_rejects_unsafe_folder_names(install, name):
-    with pytest.raises(CloneError):
+    before = tree(install)
+
+    with pytest.raises(CloneError, match="테마 폴더 이름"):
         clone(install, name, "내 테마", "")
+    assert tree(install) == before
+
+
+def test_refuses_an_original_without_its_license(install):
+    readme = install / "theme/basic/readme.txt"
+    readme.write_text(readme.read_text(encoding="utf-8").replace("GNU LESSER GENERAL PUBLIC LICENSE", "내 마음대로"), encoding="utf-8")
+    before = tree(install)
+
+    with pytest.raises(CloneError, match="라이선스"):
+        clone(install, "my-theme", "내 테마", "")
+    assert tree(install) == before
 
 
 def test_creates_nothing_when_the_original_looks_different(install, capsys):

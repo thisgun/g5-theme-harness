@@ -194,6 +194,16 @@ def load_images(browser_page) -> None:
         pass  # 느린 그림 하나 때문에 화면 검사를 그만두지 않는다
 
 
+def without_values(text: str) -> str:
+    """주소에서 회원의 아이디와 이름, 주문의 열쇠를 가린다. 결과와 그림은 보고나 자동 시험의 기록에 옮겨지기 쉽다."""
+    return re.sub(r"\b(\w*mb_id|name|uid)=[^&\s)]+", r"\1=…", text)
+
+
+def shot_name(path: str) -> str:
+    """화면 그림의 파일 이름. 어느 화면인지는 남기고 누구의 화면인지는 뺀다."""
+    return re.sub(r"[^\w]+", "_", re.sub(r"\bod_id=\d+", "od_id", without_values(path))).strip("_") or "home"
+
+
 def measure_widths(browser_page, path: str, theme: str, shots: Path | None) -> list[Finding]:
     """지금 열려 있는 화면을 폭마다 잰다."""
     measured = []
@@ -203,8 +213,7 @@ def measure_widths(browser_page, path: str, theme: str, shots: Path | None) -> l
         browser_page.wait_for_timeout(SETTLE_MS)
         measured += judge_both(browser_page, path, width, theme)
         if shots:
-            name = re.sub(r"[^\w]+", "_", path).strip("_") or "home"
-            browser_page.screenshot(path=str(shots / f"{name}-{width}.png"), full_page=True)
+            browser_page.screenshot(path=str(shots / f"{shot_name(path)}-{width}.png"), full_page=True)
     return merge_widths(measured)
 
 

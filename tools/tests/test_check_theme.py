@@ -1,6 +1,7 @@
 import pytest
 from check_theme import ERROR, WARN, check, main
 from clone_theme import clone
+from php_text import without_comments
 
 
 @pytest.fixture
@@ -115,3 +116,50 @@ def test_tells_when_the_original_gained_a_file(install, theme):
     (install / "theme/basic/skin/board/basic/new.skin.php").write_text("<?php\n", encoding="utf-8")
 
     assert codes(install, WARN) == {("origin", "skin/board/basic/new.skin.php")}
+
+
+@pytest.mark.parametrize("comment", ["// {}", "# {}", "/* {} */"])
+def test_a_hook_left_only_in_a_comment_is_missing(install, theme, comment):
+    hook = "run_event('tail_sub')"
+    edit(theme / "tail.sub.php", hook, comment.format(hook))
+
+    assert ("missing-hook", "tail.sub.php") in codes(install, ERROR)
+
+
+@pytest.mark.parametrize("new", ['run_event("tail_sub")', "run_event( 'tail_sub' )", 'run_event ( "tail_sub")'])
+def test_a_hook_is_found_however_it_is_quoted_and_spaced(install, theme, new):
+    edit(theme / "tail.sub.php", "run_event('tail_sub')", new)
+
+    assert check(install, "my-theme") == []
+
+
+def test_the_pc_setting_in_a_comment_does_not_count_but_double_quotes_do(install, theme):
+    config = theme / "theme.config.php"
+    edit(config, "define('G5_THEME_DEVICE', 'pc')", 'define("G5_THEME_DEVICE", "pc")')
+    assert check(install, "my-theme") == []
+
+    edit(config, 'define("G5_THEME_DEVICE", "pc")', "define('G5_THEME_DEVICE', '') /* define('G5_THEME_DEVICE', 'pc') */")
+    assert ("device", "theme.config.php") in codes(install, ERROR)
+
+
+def test_the_direct_access_guard_in_a_comment_does_not_count(install, theme):
+    (theme / "inc/extra.php").write_text("<?php\n// if (!defined('_GNUBOARD_')) exit;\necho 1;\n", encoding="utf-8")
+
+    assert ("direct-access", "inc/extra.php") in codes(install, ERROR)
+
+
+@pytest.mark.parametrize("source, kept, gone", [
+    ("<?php $u = 'http://a.b/c'; hook(); ?>", ["http://a.b/c", "hook()"], []),
+    ('<?php $u = "a // b # c /* d"; hook();', ["a // b # c /* d", "hook()"], []),
+    ("<?php $u = 'it\\'s // here'; hook();", ["// here", "hook()"], []),
+    ("<?php // gone ?>\n<p># 1 // 그대로</p>", ["<p># 1 // 그대로</p>"], ["gone"]),
+    ("<script>var a = 1; // js</script><?php /* gone\ngone2 */ hook();", ["// js", "hook()"], ["gone"]),
+    ("<?php\n$t = <<<HTML\n// 'text\nHTML;\nhook(); // gone\n", ["// 'text", "hook()"], ["gone"]),
+    ("<?php\n#[Attr]\nhook(); # gone", ["#[Attr]", "hook()"], ["gone"]),
+    ("<?php hook(); /* 닫지 않음", ["hook()"], ["닫지 않음"]),
+    ("<?= $a // gone\n?><b>x</b>", ["$a", "<b>x</b>"], ["gone"]),
+])
+def test_only_php_comments_are_dropped(source, kept, gone):
+    code = without_comments(source)
+
+    assert all(part in code for part in kept) and not any(part in code for part in gone)
