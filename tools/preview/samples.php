@@ -3,6 +3,7 @@
  * 미리보기의 예시 게시판. tools/preview.py --sample-boards 로 켰을 때만 라우터가 부른다.
  *
  * 테마의 sample/boards.json 에 적은 게시판과 글을 임시 표에 넣고, 그 표로 실제 표를 가린다. 임시 표는 이 요청의 접속에서만 보이고 요청이 끝나면 사라진다.
+ * 내용관리 문서를 여는 화면(bbs/content.php)에서는 sample/아이디.html 도 같은 방법으로 얹는다. 첫 화면은 테마가 그 파일을 스스로 읽으므로 얹지 않는다.
  * 넣기가 끝나면 접속을 읽기 전용으로 바꾼다. 임시 표에는 계속 쓸 수 있지만 실제 표에는 DB 가 쓰기를 거절하므로, 조회수도 남지 않는다.
  */
 if (PHP_SAPI !== 'cli-server') {
@@ -114,7 +115,7 @@ function g5_preview_board_row($id, $board, $base, $counts)
         'bo_count_write' => $counts[0], 'bo_count_comment' => $counts[1], 'bo_notice' => implode(',', $counts[2]),
         'bo_list_level' => 1, 'bo_read_level' => 1, 'bo_comment_level' => 1, 'bo_write_level' => g5_preview_value($board, 'write_level', 1),
         'bo_read_point' => 0, 'bo_write_point' => 0, 'bo_comment_point' => 0, 'bo_download_point' => 0,
-        'bo_upload_count' => g5_preview_value($board, 'upload_count', 0), 'bo_use_secret' => 1, 'bo_use_cert' => '', 'bo_use_search' => 1, 'bo_sort_field' => '',
+        'bo_upload_count' => g5_preview_value($board, 'upload_count', 0), 'bo_use_secret' => empty($board['secret_only']) ? 1 : 2, 'bo_use_cert' => '', 'bo_use_search' => 1, 'bo_sort_field' => '',
         'bo_include_head' => '_head.php', 'bo_include_tail' => '_tail.php', 'bo_content_head' => '', 'bo_content_tail' => '', 'bo_mobile_content_head' => '', 'bo_mobile_content_tail' => '',
     );
     for ($no = 1; $no <= 10; $no++) {
@@ -162,17 +163,58 @@ function g5_preview_add_faq($faqs)
     }
 }
 
+/** 얹을 문서: 테마의 sample/ 에 있고, 내용관리에는 없거나 비어 있는 것. 아이디 => 본문 */
+function g5_preview_docs_to_add($folder)
+{
+    global $g5;
+
+    $docs = array();
+    foreach (glob($folder.'/*.html') ?: array() as $file) {
+        $id = basename($file, '.html');
+        if (!preg_match('/^[a-z0-9_]{1,20}$/', $id)) {
+            continue;
+        }
+        $co = sql_fetch("select co_content from `{$g5['content_table']}` where co_id = '{$id}'", false);
+        $text = $co ? html_entity_decode(strip_tags($co['co_content'], '<img><iframe><video><audio><embed><object>'), ENT_QUOTES, 'UTF-8') : '';
+        if (preg_match('/^[\s\x{00a0}]*$/u', $text)) {
+            $docs[$id] = file_get_contents($file);
+        }
+    }
+    return $docs;
+}
+
+function g5_preview_add_docs($docs)
+{
+    global $g5;
+
+    if (!$docs) {
+        return;
+    }
+    g5_preview_hide($g5['content_table'], $g5['content_table'], true);
+    foreach ($docs as $id => $html) {
+        g5_preview_run("delete from `{$g5['content_table']}` where co_id = '{$id}'");
+        g5_preview_insert($g5['content_table'], array(
+            'co_id' => $id, 'co_html' => 1, 'co_subject' => preg_match('/<!--\s*문서 제목:\s*(.+?)\s*-->/u', $html, $found) ? $found[1] : $id, 'co_content' => $html,
+            'co_seo_title' => $id, 'co_skin' => 'theme/basic', 'co_mobile_skin' => 'theme/basic', 'co_tag_filter_use' => 1,
+        ));
+    }
+}
+
 /** common.php 가 DB 에 이어진 바로 뒤에 라우터가 부른다. */
 function g5_preview_samples()
 {
     global $g5;
 
-    $data = json_decode((string) @file_get_contents(G5_PATH.'/theme/'.getenv('G5_PREVIEW_THEME').'/sample/boards.json'), true);
-    if (empty($data['boards'])) {
-        g5_preview_samples_stop('sample/boards.json 을 읽지 못했습니다. '.json_last_error_msg());
+    $folder = G5_PATH.'/theme/'.getenv('G5_PREVIEW_THEME').'/sample';
+    $data = array('boards' => array()); // 문서만 있는 테마에는 boards.json 이 없다
+    if (is_file($folder.'/boards.json')) {
+        $data = json_decode((string) file_get_contents($folder.'/boards.json'), true);
+        if (empty($data['boards'])) {
+            g5_preview_samples_stop('sample/boards.json 을 읽지 못했습니다. '.json_last_error_msg());
+        }
     }
     $base = sql_fetch("select b.* from `{$g5['board_table']}` b join `{$g5['group_table']}` g on g.gr_id = b.gr_id where g.gr_use_access = 0 order by b.bo_table = 'free' desc, b.bo_table limit 1", false);
-    if (!$base) {
+    if (!$base && $data['boards']) {
         g5_preview_samples_stop('짜임을 본뜰 게시판이 없습니다. 접근 제한이 없는 그룹에 게시판이 하나는 있어야 합니다.');
     }
     $boards = g5_preview_boards_to_add($data['boards']);
@@ -189,6 +231,9 @@ function g5_preview_samples()
         $counts = g5_preview_insert_posts($table, $board['posts']);
         g5_preview_run("delete from `{$g5['board_table']}` where bo_table = '{$id}'");
         g5_preview_insert($g5['board_table'], g5_preview_board_row($id, $board, $base, $counts));
+    }
+    if ($_SERVER['SCRIPT_NAME'] === '/bbs/content.php') {
+        g5_preview_add_docs(g5_preview_docs_to_add($folder));
     }
     g5_preview_add_faq(g5_preview_value($data, 'faq', array()));
     g5_preview_run("set session sql_mode = '".sql_real_escape_string($mode['mode'])."'");

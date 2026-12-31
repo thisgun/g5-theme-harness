@@ -12,7 +12,7 @@ define('_GNUBOARD_', true);
 define('G5_PATH', __DIR__);
 define('G5_TIMEZONE', 'Asia/Seoul');
 define('G5_TIME_YMD', '2026-01-05');
-$g5 = array('board_table' => 'g5_board', 'group_table' => 'g5_group', 'faq_table' => 'g5_faq', 'faq_master_table' => 'g5_faq_master', 'write_prefix' => 'g5_write_', 'uniqid_table' => 'g5_uniqid', 'connect_db' => null);
+$g5 = array('board_table' => 'g5_board', 'group_table' => 'g5_group', 'faq_table' => 'g5_faq', 'faq_master_table' => 'g5_faq_master', 'content_table' => 'g5_content', 'write_prefix' => 'g5_write_', 'uniqid_table' => 'g5_uniqid', 'connect_db' => null);
 $asked = array();
 $db = json_decode(file_get_contents(__DIR__.'/db.json'), true);
 register_shutdown_function(function () { global $asked; file_put_contents(__DIR__.'/asked.json', json_encode($asked, JSON_UNESCAPED_UNICODE)); });
@@ -24,6 +24,7 @@ function sql_fetch($sql, $error = false) {
     if (strpos($sql, 'g5_group') !== false) return $db['base'];
     if (preg_match('/from `g5_write_(\w+)`/', $sql, $found)) return in_array($found[1], $db['full'], true) ? array('wr_id' => 1) : null;
     if (preg_match("/from `g5_board` where bo_table = '(\w+)'/", $sql, $found)) return in_array($found[1], $db['boards'], true) ? array('bo_table' => $found[1]) : null;
+    if (preg_match("/from `g5_content` where co_id = '(\w+)'/", $sql, $found)) return isset($db['docs'][$found[1]]) ? array('co_content' => $db['docs'][$found[1]]) : null;
     if (strpos($sql, 'g5_faq_master') !== false) return array('fm_id' => 3);
     if (strpos($sql, 'g5_faq') !== false) return $db['faqs'] ? array('fa_id' => 1) : null;
     return null;
@@ -56,8 +57,9 @@ def ask(install, serve):
     def run(path="/", samples=SAMPLES, on=True, post=False, **db):
         folder = install / "theme/my-theme/sample"
         folder.mkdir(exist_ok=True)
-        (folder / "boards.json").write_text(json.dumps(samples, ensure_ascii=False), encoding="utf-8")
-        (install / "db.json").write_text(json.dumps({"boards": [], "full": [], "faqs": False, "fails": "", "base": BASE, **db}), encoding="utf-8")
+        if samples is not None:
+            (folder / "boards.json").write_text(json.dumps(samples, ensure_ascii=False), encoding="utf-8")
+        (install / "db.json").write_text(json.dumps({"boards": [], "full": [], "faqs": False, "docs": {}, "fails": "", "base": BASE, **db}), encoding="utf-8")
         asked = install / "asked.json"
         asked.unlink(missing_ok=True)
         status, body = serve(**({"G5_PREVIEW_SAMPLES": "1"} if on else {}))(path, data=b"" if post else None)
@@ -184,6 +186,58 @@ def test_says_so_when_the_core_has_no_place_for_samples(install, ask):
 
 
 BOARD = {"name": "자리", "skin": "basic", "posts": [POST]}
+
+
+@pytest.mark.parametrize(("more", "value"), [({}, "1"), ({"secret_only": True}, "2")])
+def test_a_board_may_take_secret_posts_only(ask, more, value):
+    _, _, asked = ask(samples={"boards": {"ask": {**BOARD, **more}}})
+    row = next(sql for sql in asked if sql.startswith("insert into `g5_board`"))
+
+    assert f"`bo_use_secret` = '{value}'" in row
+
+
+@pytest.fixture
+def docs(install, ask):
+    """예시 문서 셋을 두고 화면 하나를 열어 (본문, 물은 문장들) 을 돌려준다."""
+    folder = install / "theme/my-theme/sample"
+    folder.mkdir(exist_ok=True)
+    (folder / "price.html").write_text("<!-- 문서 제목: 요금 '안내' -->\n<h2>한 채 요금</h2>", encoding="utf-8")
+    (folder / "way.html").write_text("<h2>오시는 길</h2>", encoding="utf-8")
+    (folder / "not a doc.html").write_text("<p>아이디가 될 수 없는 이름</p>", encoding="utf-8")
+    (install / "bbs").mkdir(exist_ok=True)
+    (install / "bbs/content.php").write_text("<?php\ninclude_once('../common.php');\necho 'ran';\n", encoding="utf-8")
+    return lambda path="/bbs/content.php?co_id=price", **more: ask(path, **more)[1:]
+
+
+def test_a_document_not_made_yet_is_shown_from_the_samples(docs):
+    body, asked = docs()
+    added = [sql for sql in asked if sql.startswith("insert into `g5_content`")]
+
+    assert body == "ran" and len(added) == 2 and changed(asked) == []
+    assert "`co_id` = 'price'" in added[0] and "`co_subject` = '요금 \\'안내\\''" in added[0] and "<h2>한 채 요금</h2>" in added[0]
+    assert "`co_subject` = 'way'" in added[1]
+    assert asked.index(added[-1]) < asked.index("set session transaction read only")
+
+
+def test_a_document_that_is_written_is_shown_as_it_is(docs):
+    _, asked = docs(docs={"price": "<p>실제 요금</p>", "way": "<p>&nbsp;</p>"})
+    added = [sql for sql in asked if sql.startswith("insert into `g5_content`")]
+
+    assert len(added) == 1 and "'way'" in added[0]
+
+
+def test_other_screens_do_not_think_the_documents_are_made(docs):
+    # 첫 화면은 아직 없는 문서를 운영자에게 알린다. 거기서도 얹으면 그 안내가 사라진다
+    _, asked = docs("/")
+
+    assert not any("g5_content" in sql for sql in asked)
+
+
+def test_a_theme_with_documents_only_needs_no_boards(install, docs):
+    _, asked = docs(samples=None, base=None)
+
+    assert any(sql.startswith("insert into `g5_content`") for sql in asked) and not any("g5_write_" in sql for sql in asked)
+    assert problem_with_samples(install, "my-theme") is None
 
 
 @pytest.mark.parametrize(("samples", "word"), [

@@ -294,6 +294,27 @@
     });
   }
 
+  // 운영자가 쓴 표의 짧은 칸은 낱말을 지킨다(gt.inner.css, gt.site.css). 긴 주소가 든 표는 그러면 화면 밖으로 나가므로,
+  // 아무 데서나 끊었을 때보다 넓어지는 표만 골라 끊는다
+  function setupWrittenTables() {
+    var tables = all('#bo_v_con table, #ctt_con table, .gt-main--home table');
+    if (!tables.length) return;
+    function widths(tight) {
+      tables.forEach(function (table) { table.classList.toggle('gt-tight', tight); });
+      return tables.map(function (table) { return table.offsetWidth; });
+    }
+    var measured = 0;
+    function fit() {
+      if (measured === window.innerWidth) return; // 휴대폰은 주소창이 접힐 때도 resize 를 보낸다
+      measured = window.innerWidth;
+      var tight = widths(true);
+      var loose = widths(false);
+      tables.forEach(function (table, n) { table.classList.toggle('gt-tight', loose[n] > tight[n] + 1); });
+    }
+    fit();
+    window.addEventListener('resize', fit);
+  }
+
   function won(text) { return Number(text.replace(/\D/g, '')); }
 
   // 코어의 목록 스킨은 정가와 판매가가 같아도 정가에 줄을 그어 할인처럼 보인다. 싸지 않은 상품의 정가는 뺀다
@@ -414,6 +435,7 @@
 
   function start() {
     setupMode();
+    setupWrittenTables();
     dropFalseDiscounts();
     setupItemPrice();
     setupItemPictures();

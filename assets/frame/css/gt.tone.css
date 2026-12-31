@@ -144,7 +144,7 @@
 .new_win .win_ul .selected a { color: var(--gt-on-accent); }
 
 /* 새 글 표시: 원본은 옅은 풀색 바탕에 풀색 글자라 보이지 않는다 */
-#container .new_icon { background: var(--gt-accent-soft); color: var(--gt-accent); }
+#container :is(#bo_list, #bo_gall) .new_icon, #container .new_icon { background: var(--gt-accent-soft); color: var(--gt-accent); }
 /* 게시판 그룹 화면: 목록의 바탕, 제목, 줄, 댓글 수 */
 #container .lt_wr .lat { background: var(--gt-raised); }
 #container .lt_wr .lat_title a { color: var(--gt-ink); }

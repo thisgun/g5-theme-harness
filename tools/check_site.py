@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 
+from check_theme import LIGHT_PAGE, NEAR_WHITE
 from console import use_utf8
 from long_text import MEASURE, measure_long
 
@@ -39,6 +40,7 @@ SHOWN_TIMEOUT_MS = 5000  # 첫 화면이 다른 주소로 넘기는 사이트는
 IMAGE_TIMEOUT_MS = 8000
 PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 ERROR, WARN = "오류", "주의"
+FEW_LETTERS = 300  # 밝은 바탕의 글이 이보다 적은 화면(로그인 상자)은 바탕색을 따지지 않는다
 SAME_PAGES = 3  # 머리나 꼬리의 같은 문제가 이보다 많은 화면에서 나오면 한 줄로 묶어 알린다
 # 문제가 난 요소까지 적는 것만 묶는다. PHP 오류나 HTTP 500 은 말이 같아도 화면마다 까닭이 다르다
 SAME_PLACE = {"overflow", "cut-off", "squeezed", "faint", "weak", "stretched", "overlap", "covered", "beneath", "broken", "spill", "gone", "edge", "off-tone", "font", "image"}
@@ -76,6 +78,19 @@ class Finding:
     detail: str
 
 
+def pale_ground(grounds: list) -> str:
+    """밝은 화면의 글이 흰 바탕보다 색이 도는 옅은 바탕에 더 많으면 그 가운데 가장 많이 쓴 색. 아니면 빈 글자.
+
+    grounds: [[빨강, 초록, 파랑], 글자 수] 의 목록. 어두운 화면과 글이 몇 줄뿐인 화면은 가리지 않는다.
+    """
+    light = [(color, count) for color, count in grounds if sum(color) / 3 >= LIGHT_PAGE]
+    pale = [(color, count) for color, count in light if min(color) < NEAR_WHITE]
+    on_light, on_pale = sum(count for _, count in light), sum(count for _, count in pale)
+    if on_light < FEW_LETTERS or on_light * 2 < sum(count for _, count in grounds) or on_pale * 2 <= on_light:
+        return ""
+    return "#" + "".join(f"{round(channel):02x}" for channel in max(pale, key=lambda item: item[1])[0])
+
+
 def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
     """한 화면을 한 폭에서 잰 값으로 문제를 가른다."""
     where = f"{page} @{width}"
@@ -90,6 +105,10 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(ERROR, "faint", where, f"글자색이 바탕색과 거의 같아 읽히지 않습니다: {', '.join(seen['faint'])}"))
     if seen["weak"]:
         found.append(Finding(WARN, "weak", where, f"글자가 흐려 읽기 어렵습니다(명암비 3 미만): {', '.join(seen['weak'])}"))
+    if pale := pale_ground(seen.get("grounds", [])):
+        found.append(Finding(WARN, "tinted-text", where, f"본문의 글이 흰 바탕보다 옅은 색 바탕({pale})에 더 많이 놓였습니다. 글이 많은 구역을 흰 바탕으로 바꾸세요"))
+    if seen.get("twice"):
+        found.append(Finding(WARN, "twice", where, f"빈 칸을 두 번 알립니다(화면의 안내와 코어의 알림 창). required 대신 aria-required 를 쓰세요: {', '.join(seen['twice'])}"))
     if seen["stretched"]:
         found.append(Finding(ERROR, "stretched", where, f"사진의 비율이 찌그러졌습니다: {', '.join(seen['stretched'])}"))
     if seen["vanished"]:

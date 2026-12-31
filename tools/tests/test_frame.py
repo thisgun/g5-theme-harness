@@ -308,13 +308,13 @@ def test_every_corner_can_be_squared_from_the_tokens():
 
 
 SITE = """<!doctype html><html lang="ko" data-theme="{theme}"><meta charset="utf-8"><style>*, :after, :before {{box-sizing: border-box}} h3, p, dl, dd, ol {{margin: 0; padding: 0}} {css}</style>
-<main id="container" class="gt-main gt-main--home">{body}</main></html>"""
+<main id="container" class="gt-main {main}">{body}</main></html>"""
 
 
-def site(browser, body, width, theme="light", more=()):
+def site(browser, body, width, theme="light", more=(), main="gt-main--home"):
     css = "\n".join((FRAME / "css" / name).read_text(encoding="utf-8") for name in ("gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.tone.css", "gt.home.css", "gt.site.css", *more))
     opened = browser.new_page(viewport={"width": width, "height": 900})
-    opened.set_content(SITE.format(theme=theme, css=css, body=body))
+    opened.set_content(SITE.format(theme=theme, css=css, body=body, main=main))
     return opened
 
 
@@ -385,6 +385,51 @@ def test_names_in_a_table_stay_in_one_piece(browser):
     page.close()
 
     assert lines == 1
+
+
+WRITTEN = [("gt-main--page", "<div id='ctt_con'>{}</div>"), ("gt-main--page", "<div id='bo_v_con'>{}</div>"), ("gt-main--home", "<div class='gt-section__head'>{}</div>")]
+
+
+@pytest.mark.parametrize(("main", "box"), WRITTEN)
+def test_short_cells_of_a_written_table_are_not_cut_letter_by_letter(browser, main, box):
+    way = "<table><tr><th><span>자가용</span></th><td>나들목에서 읍내 삼거리까지 15분, 거기서 다리까지 10분이에요. 내비게이션이 산길로 안내하면 다리 이름을 찍으세요.</td></tr></table>"
+    plain = way.replace("th>", "td>")  # 편집기로 만든 표에는 이름 칸이 없는 것이 많다
+    price = "<table><thead><tr><th>객실</th><th>평일</th><th>금요일</th></tr></thead><tbody><tr><td>너럭바위</td><td>{}</td><td>물가에서 가장 가까운 집이라 주말에는 석 달 앞까지 예약이 차 있을 때가 많아요</td></tr></tbody></table>"
+    cells = price.format("<span>190,000원</span>") + price.format("<p><span>190,000원</span></p>")
+    page = site(browser, box.format(way + plain + cells), 320, main=main)
+    page.add_script_tag(path=str(FRAME / "js" / "gt.frame.js"))
+    lines = page.evaluate("[...document.querySelectorAll('table span')].map(e => e.getClientRects().length)")
+    page.close()
+
+    assert lines == [1, 1, 1, 1]
+
+
+@pytest.mark.parametrize(("main", "box"), WRITTEN)
+@pytest.mark.parametrize("cells", ["<td>{}</td>", "<td>{}</td><td>누리집</td>", "<td>누리집</td><td>{}</td>", "<td>누리집</td><td>{}</td><td>예약</td>"])
+def test_a_long_address_does_not_push_a_written_table_out(browser, main, box, cells):
+    link = "https://example.com/" + "a" * 90
+    page = site(browser, box.format("<table><tr>" + cells.format(link) + "</tr></table>"), 1440, main=main)
+    page.add_script_tag(path=str(FRAME / "js" / "gt.frame.js"))
+    page.set_viewport_size({"width": 375, "height": 900})
+    page.wait_for_timeout(100)
+    right = page.evaluate("document.querySelector('table').getBoundingClientRect().right")
+    page.close()
+
+    assert right <= 375
+
+
+@pytest.mark.parametrize(("skin", "html"), [
+    ("#bo_list .bo_tit .new_icon", "<div id='bo_list'><div class='bo_tit'><span class='new_icon'>N</span></div></div>"),
+    ("#bo_gall .bo_tit .new_icon", "<div id='bo_gall'><div class='bo_tit'><span class='new_icon'>N</span></div></div>"),
+    (".lt li .new_icon", "<ul class='lt'><li><span class='new_icon'>N</span></li></ul>"),
+])
+def test_the_mark_of_a_new_post_takes_the_themes_colors(browser, skin, html):
+    core = f"<style>{skin} {{ color: #23db79; background: #b9ffda; }}</style>"
+    page = site(browser, core + html + "<i id='want' style='color: var(--gt-accent); background: var(--gt-accent-soft)'></i>", 1280, "dark")
+    seen = [[style(page, one, name) for name in ("color", "backgroundColor")] for one in (".new_icon", "#want")]
+    page.close()
+
+    assert seen[0] == seen[1]
 
 
 def test_links_in_the_big_picture_keep_its_ink_when_the_screen_is_dark(browser):

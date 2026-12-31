@@ -455,6 +455,8 @@
 #container #ctt { margin: 0; }
 #container #ctt > header { margin: 0; padding: 0; border: 0; }
 #container #ctt_con { max-width: 800px; padding: 0; word-break: keep-all; overflow-wrap: anywhere; }
+#container :is(#bo_v_con, #ctt_con) :is(th, tr > :first-child, tr:has(> :nth-child(3)) > *):not(.gt-tight *) { overflow-wrap: break-word; } /* anywhere 를 물려받으면 짧은 이름 칸과 금액이 글자마다 끊긴다. gt-tight 는 긴 주소가 든 표에 js/gt.frame.js 가 단다 */
+#container :is(#bo_v_con, #ctt_con) :is(th, td) p { overflow-wrap: inherit; } /* 편집기는 칸 안에 문단을 만든다. p 에는 gt.frame.css 가 anywhere 를 따로 준다 */
 #container #ctt_con > :first-child { margin-top: 0; }
 #container #ctt_con p { margin: 0 0 1.1em; }
 #container #ctt_con :is(h1, h2) { margin: 2.2em 0 0.7em; font-size: clamp(21px, 1.1rem + 0.7vw, 27px); font-weight: 700; line-height: 1.35; letter-spacing: -0.02em; }

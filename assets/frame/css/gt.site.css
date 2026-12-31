@@ -2,7 +2,8 @@
 #container.gt-main--home { font-size: 16px; line-height: 1.65; overflow-x: clip; }
 .gt-main--home :is(h1, h2, h3) { letter-spacing: -0.025em; line-height: 1.3; text-wrap: balance; word-break: keep-all; }
 .gt-main--home :is(p, li, td, th, dd) { word-break: keep-all; overflow-wrap: anywhere; }
-.gt-main--home :is(th, tr > :first-child) { overflow-wrap: break-word; } /* 이름 칸이 옆의 긴 값에 눌려 글자마다 끊기지 않게 */
+.gt-main--home :is(th, tr > :first-child, tr:has(> :nth-child(3)) > *):not(.gt-tight *) { overflow-wrap: break-word; } /* 이름 칸과, 칸이 셋 이상인 표의 금액이 옆 칸에 눌려 글자마다 끊기지 않게. gt-tight 는 긴 주소가 든 표에 js/gt.frame.js 가 단다 */
+.gt-main--home :is(th, td) :is(p, li) { overflow-wrap: inherit; }
 .gt-main--home p { text-wrap: pretty; }
 .gt-main--home :is(.gt-top__lead, .gt-section__head) p a { color: inherit; text-decoration: underline; text-underline-offset: 4px; }
 .gt-main--home :is(ol, ul) { list-style: none; margin: 0; padding: 0; }

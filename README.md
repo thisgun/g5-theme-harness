@@ -55,7 +55,7 @@ G5_ID=<아이디> G5_PW=<비밀번호> python tools/check_member.py http://127.0
 
 ### 아직 없는 게시판을 미리 볼 때
 
-테마의 `sample/boards.json`에 게시판과 글을 적고 미리보기에 `--sample-boards`를 붙이면, 관리자에서 만들기 전에도 그 화면이 보입니다. 임시 표에만 넣고 실제 DB에는 아무것도 쓰지 않으며, 그동안 저장은 되지 않습니다. 적는 법은 `references/g5-theme.md`의 「예시 게시판」에 있습니다.
+테마의 `sample/boards.json`에 게시판과 글을 적고 미리보기에 `--sample-boards`를 붙이면, 관리자에서 만들기 전에도 그 화면이 보입니다. 내용관리 문서를 여는 화면도 `sample/아이디.html`로 볼 수 있습니다. 임시 표에만 넣고 실제 DB에는 아무것도 쓰지 않으며, 그동안 저장은 되지 않습니다. 적는 법은 `references/g5-theme.md`의 「예시 게시판」에 있습니다.
 
 ### 틀이 새로 나왔을 때
 
@@ -75,7 +75,7 @@ python tools/upgrade_theme.py undo <설치 폴더> acme-shop    # 되돌릴 때
 | `references/g5-theme.md` | 테마의 짜임, 바꾸면 안 되는 것, 고칠 곳, 아직 없는 것 |
 | `assets/frame/` | 복제한 테마에 얹는 틀(머리, 꼬리, 홈, 스타일, 스크립트) |
 | `tools/clone_theme.py` | 기본 테마 복제와 틀 얹기 |
-| `tools/preview.py` | 사이트를 바꾸지 않고 새 테마로 보여 주는 로컬 서버. `--sample-boards`는 아직 없는 게시판을 예시 글로 보여 준다 |
+| `tools/preview.py` | 사이트를 바꾸지 않고 새 테마로 보여 주는 로컬 서버. `--sample-boards`는 아직 없는 게시판과 내용관리 문서를 예시 글로 보여 준다 |
 | `tools/upgrade_theme.py` | 이미 만든 테마에 새 틀 얹기: 합친 결과를 먼저 보여 주고(`plan`), 검사한 뒤 넣고(`apply`. 지금 켜진 테마에는 같은 것을 넣은 사본이 있어야 들어간다), 되돌린다(`undo`) |
 | `tools/compare_shots.py` | 새 틀을 얹기 전과 뒤의 화면 그림을 견주어 달라진 화면을 많이 달라진 순서로 알리기 |
 | `tools/theme_image.py` | 관리자 「테마설정」 목록에 나올 대표 그림(`screenshot.png`)을 첫 화면으로 찍기 |

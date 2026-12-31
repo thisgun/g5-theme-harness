@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import check_site
 import pytest
 from conftest import FRAME, ROOT
-from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, search_pages, widths_for
+from check_site import ERROR, WARN, Finding, MEASURE, WIDTHS, discover, judge, load_images, main, matching, measure_states, merge_widths, page_path, pale_ground, search_pages, widths_for
 from check_site import PHP_ERROR
 
 CLEAN = {"overflow": 0, "wide": [], "squeezed": [], "faint": [], "weak": [], "vanished": [], "overlap": [], "covered": [], "beneath": [], "broken": [], "spill": [], "edge": [], "offTone": [], "fonts": [], "images": [], "stretched": [], "h1": 1, "header": 1, "coreSkins": [], "themes": ["mine"]}
@@ -42,6 +42,45 @@ def test_judges_each_problem():
     assert codes(coreSkins=["skin/shop/basic"]) == {(WARN, "core-skin")}
     assert codes(h1=2) == {(WARN, "h1")}
     assert codes(h1=0, header=0) == set()  # 새 창 화면은 머리가 없다
+
+
+WHITE, PALE, BLUSH, DARK = [255, 255, 255], [241, 245, 243], [252, 240, 240], [20, 30, 28]
+
+
+@pytest.mark.parametrize(("grounds", "color"), [
+    ([[WHITE, 2000], [PALE, 2300]], "#f1f5f3"),
+    ([[WHITE, 2000], [PALE, 1100], [BLUSH, 1200]], "#fcf0f0"),  # 옅은 색을 여러 가지로 나눠 깔아도 흰 바탕의 글이 적다
+    ([[WHITE, 2300], [PALE, 2000]], ""),
+    ([[PALE, 200]], ""),  # 글이 몇 줄뿐인 화면
+    ([[DARK, 3000], [PALE, 900]], ""),  # 어두운 화면의 밝은 딱지
+    ([[[254, 254, 254], 900]], ""),
+    ([], ""),
+])
+def test_tells_when_more_text_lies_on_a_pale_color_than_on_white(grounds, color):
+    assert pale_ground(grounds) == color
+    assert codes(grounds=grounds) == ({(WARN, "tinted-text")} if color else set())
+
+
+def test_counts_the_letters_on_each_ground_of_the_page_body(browser):
+    seen = measure(browser, """<header style="background: #eef">머리의 글은 세지 않는다</header><main id="container"><section style="background: #f1f5f3"><p>다섯글자다</p><p hidden>숨은 글</p></section>
+        <section><p>흰바탕</p><div style="background: linear-gradient(#fff, #eee)">모르는 바탕</div></section></main>""")
+
+    assert sorted(seen["grounds"], key=str) == [[[241, 245, 243], 5], [[255, 255, 255], 3]]
+
+
+@pytest.mark.parametrize(("form", "twice"), [
+    ('<form id="ask" novalidate><input required></form>', ["form#ask"]),
+    ('<form id="ask" novalidate><input class="required"></form>', ["form#ask"]),
+    ('<form id="ask" novalidate><input aria-required="true"></form>', []),
+    ('<form id="ask" novalidate><select required><option></select></form>', ["form#ask"]),
+    ('<form id="ask" novalidate><input type="tel" required><input type="checkbox" required></form>', []),  # 코어가 보지 않는 칸
+    ('<form id="core"><input required></form>', []),  # 코어의 폼은 알림 창 하나로만 알린다
+])
+def test_a_form_with_its_own_notes_is_not_also_stopped_by_the_core(browser, form, twice):
+    seen = measure(browser, form + "<script>function wrestSubmit() {} for (const one of document.forms) one.onsubmit = wrestSubmit;</script>")
+
+    assert seen["twice"] == twice
+    assert codes(twice=twice) == ({(WARN, "twice")} if twice else set())
 
 
 def test_same_problem_on_several_widths_is_told_once():

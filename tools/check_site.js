@@ -66,6 +66,18 @@ all => {
     const [a, b] = [light(ink.slice(0, 3).map((v, i) => v * ink[3] + back[i] * (1 - ink[3]))), light(back.slice(0, 3))];
     contrast.set(e, (Math.max(a, b) + .05) / (Math.min(a, b) + .05));
   }
+  // 본문의 글이 어떤 색 위에 몇 글자씩 놓였나. 바탕을 모르는 글(사진 위, 떠 있는 것)과 상자 안에서 스크롤되는 약관은 세지 않는다
+  const grounded = new Map();
+  for (const e of (document.querySelector('#container') || document.body).querySelectorAll('*')) {
+    if (/^(SCRIPT|STYLE|NOSCRIPT|OPTION|TEXTAREA)$/.test(e.tagName) || e.closest('svg, dialog')) continue;
+    const count = [...e.childNodes].reduce((sum, n) => sum + (n.nodeType === 3 ? n.textContent.trim().length : 0), 0);
+    const back = count && shown(e) && backdrop(e);
+    if (back) grounded.set(back.slice(0, 3).join(), (grounded.get(back.slice(0, 3).join()) || 0) + count);
+  }
+  // 코어의 wrest.js 는 모든 폼의 onsubmit 을 가로채 required 칸이 비면 알림 창을 띄운다. 제 안내를 쓰는 폼(novalidate)에서는 두 번 알리게 된다.
+  // 전화번호(tel)나 체크박스처럼 wrest.js 가 보지 않는 칸은 세지 않는다
+  const watched = e => /^(text|hidden|file|password|select-one|textarea)$/.test(e.type) && e.matches('[required], .required');
+  const twice = [...document.querySelectorAll('form[novalidate]')].filter(f => f.onsubmit?.name === 'wrestSubmit' && [...f.elements].some(watched));
   const between = (low, high) => [...contrast].filter(([, ratio]) => ratio >= low && ratio < high);
   const lettered = e => [...e.childNodes].some(n => n.nodeType === 3 && /[\p{L}\p{N}]/u.test(n.textContent)); // 별점의 ★ 같은 모양은 글이 아니다
   // 폭과 높이를 따로 못박아 찌그러진 사진. 잘라서 맞춘 것(object-fit)은 괜찮다
@@ -234,6 +246,8 @@ all => {
     squeezed: squeezed.slice(0, most(4)).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     faint: between(0, 1.7).slice(0, most(4)).map(([e]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     weak: between(1.7, 3).filter(([e]) => lettered(e)).slice(0, most(4)).map(([e, ratio]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」 ' + ratio.toFixed(1)),
+    grounds: [...grounded].map(([color, count]) => [color.split(',').map(Number), count]),
+    twice: twice.slice(0, most(4)).map(name),
     stretched: stretched.slice(0, most(4)).map(i => name(i) + ' ' + i.clientWidth + '×' + i.clientHeight),
     vanished: vanished.slice(0, most(4)).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
     overlap: [...overlap.values()].slice(0, most(4)),

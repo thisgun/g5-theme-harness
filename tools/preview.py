@@ -6,7 +6,7 @@ PHP 내장 서버를 다른 포트에 띄우고, 그 서버에서만 테마 이�
     python tools/preview.py <그누보드5 설치 폴더> <테마 폴더 이름> --php <php 실행 파일>
 
 --sample-boards 를 주면 테마의 sample/boards.json 에 적은 게시판과 글을 얹어 보여 준다(tools/preview/samples.php). 아직 만들지 않은 게시판의
-화면을 볼 때 쓴다. 임시 표에만 넣고, 켜져 있는 동안은 저장하는 화면을 닫고 DB 도 읽기 전용으로 쓰므로 실제 자료는 바뀌지 않는다.
+화면을 볼 때 쓴다. 내용관리 문서를 따로 여는 화면에는 sample/아이디.html 이 나온다. 임시 표에만 넣고, 켜져 있는 동안은 저장하는 화면을 닫고 DB 도 읽기 전용으로 쓰므로 실제 자료는 바뀌지 않는다.
 
 끝낼 때는 Ctrl+C.
 """
@@ -30,7 +30,7 @@ HOST = "127.0.0.1"
 THEME_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 SAMPLES = "sample/boards.json"
 BOARD_ID = re.compile(r"^[a-z0-9_]{1,20}$", re.I)
-BOARD_NEEDS, BOARD_MAY = {"name", "skin", "posts"}, {"categories", "field_names", "write_level", "upload_count"}
+BOARD_NEEDS, BOARD_MAY = {"name", "skin", "posts"}, {"categories", "field_names", "write_level", "upload_count", "secret_only"}
 POST_NEEDS, POST_MAY = {"subject", "content"}, {"name", "days", "category", "hit", "fields", "comments", "secret", "notice"}
 FIELD_NUMBERS = {str(number) for number in range(1, 11)}
 
@@ -87,7 +87,8 @@ def problem_with_samples(install: Path, theme: str) -> str | None:
     """예시 게시판 파일에서 고칠 것. 없으면 None."""
     theme_path = install / "theme" / theme
     if not (theme_path / SAMPLES).is_file():
-        return f"예시 게시판 파일이 없습니다: theme/{theme}/{SAMPLES}"
+        # 게시판 없이 문서만 예시로 두는 테마도 있다
+        return None if any((theme_path / "sample").glob("*.html")) else f"예시 게시판 파일이 없습니다: theme/{theme}/{SAMPLES}"
     try:
         data = json.loads((theme_path / SAMPLES).read_text(encoding="utf-8"))
     except ValueError as error:
@@ -124,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("theme")
     parser.add_argument("--php", default=shutil.which("php") or "php", help="사이트가 쓰는 PHP 실행 파일")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--sample-boards", action="store_true", help=f"테마의 {SAMPLES} 에 적은 게시판과 글을 얹어 보여 준다. 저장은 되지 않는다")
+    parser.add_argument("--sample-boards", action="store_true", help=f"테마의 {SAMPLES} 에 적은 게시판과 글, sample/ 의 문서를 얹어 보여 준다. 저장은 되지 않는다")
     args = parser.parse_args(argv)
     use_utf8()
     install = args.install.resolve()
