@@ -28,7 +28,7 @@ $g5 += array('write_prefix' => 'w_', 'faq_table' => 'faq', 'faq_master_table' =>
 function outlogin($skin) { return '[로그인 '.$skin.']'; } function poll($skin) { global $site; return $site['poll']; }
 function popular($skin, $count, $days) { return '[인기 '.$skin.']'; } function visit($skin) { return '[방문 '.$skin.']'; } function connect($skin) { return " <b>3</b>\n"; }
 """
-STUB = "function sql_query($q) { return null; } function sql_fetch_array($r) { return null; } function sql_fetch($q) { return null; }"
+STUB = "function sql_query($q) { $GLOBALS['asked'][] = $q; return null; } function sql_fetch_array($r) { return null; } function sql_fetch($q) { return null; }"
 ON = {"services": {"community": "커뮤니티", "shop": "쇼핑몰"}, "aside": ["login", "comments", "popular", "poll", "visit"], "color_mode": True,
       "feed": {"best": "best", "free": "list", "photo": "photo", "faq": "faq", "../secret": "../../gt.config"}, "talk_boards": ["free"]}
 BOARDS = [{"bo_table": "free", "bo_subject": "자유", "bo_read_point": 0}, {"bo_table": "notice", "bo_subject": "공지", "bo_read_point": 0}, {"bo_table": "paid", "bo_subject": "유료", "bo_read_point": -10}]

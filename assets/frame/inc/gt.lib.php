@@ -282,7 +282,10 @@ function gt_readable_board($table)
     if ($table === '' || !function_exists('latest')) return '';
     $board = get_board_db($table, true);
     if (empty($board['bo_table']) || max($board['bo_list_level'], $board['bo_read_level']) > $member['mb_level'] || $board['bo_device'] === 'mobile') return '';
-    if ($is_admin) return $table;
+    // 코어가 게시판마다 권한을 가려 주는 판에서는 그 판단을 따른다
+    if (function_exists('g5_board_visible')) return g5_board_visible($board, true) ? $table : '';
+    // 게시판·그룹 관리자는 자기 화면에서도 $is_admin 이 채워지므로, 모든 게시판을 보는 최고관리자만 가린다
+    if ($is_admin === 'super') return $table;
     // 본인확인이나 그룹 접근 권한이 있어야 보는 게시판의 제목과 사진을 첫 화면에 내지 않는다
     $group = get_group($board['gr_id'], true);
     return $board['bo_use_cert'] === '' && empty($group['gr_use_access']) ? $table : '';

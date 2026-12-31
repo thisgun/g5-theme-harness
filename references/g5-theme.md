@@ -35,7 +35,7 @@
 | `gt.config.php` | 쇼핑몰을 쓰는지(`use_shop`), 로고, 머리 위 안내 띠, 홈 구역의 제목과 설명, 쇼핑몰이 아닌 첫 화면의 구역(`sections`), 커뮤니티와 쇼핑몰을 함께 쓰는 사이트의 띠·홈·오른쪽 칸(`services`, `feed`, `aside`, `talk_boards`), 어두운 화면(`color_mode`), 바라는 행동의 단추(`action`), 고객센터 시간, 쇼핑몰이 없을 때의 회사 정보 | 바꾼다 |
 | `inc/header.php`, `inc/footer.php` | 커뮤니티와 쇼핑몰이 함께 쓰는 머리와 꼬리 | 배치가 다르면 바꾼다 |
 | `inc/gt.lib.php` | 메뉴·분류·회원 링크·회사 정보 읽기, 본문 맨 위의 제목(`gt_page_title()`), 아이콘 | 대개 그대로 |
-| `index.php` | 첫 화면. `sections`가 있으면 `inc/site.php`를, `feed`가 있으면 `inc/feed.php`를, 둘 다 없으면 읽을 수 있는 게시판의 최신 글을 낸다 | 대개 그대로 |
+| `index.php` | 첫 화면. `sections`가 있으면 `inc/site.php`를, `feed`가 있으면 `inc/feed.php`를, 둘 다 없으면 볼 수 있는 게시판의 최신 글을 낸다(본인확인이나 그룹 접근 권한이 필요한 게시판은, 코어에 `g5_board_visible()`이 있으면 볼 자격이 있는 사람에게, 없는 이전 판이면 최고관리자에게만 낸다) | 대개 그대로 |
 | `inc/site.php`, `inc/site/*.php` | 쇼핑몰이 아닌 첫 화면과 그 구역의 모양(6절) | 맞는 모양이 없을 때 더한다 |
 | `inc/gt.site.php` | 내용관리 문서를 구역이 쓰게 나누기, 한 줄이 자료 하나인 표 읽기(`gt_table_cells()`), 시간표 읽기와 오늘 상태 | 대개 그대로 |
 | `inc/feed.php`, `inc/feed/*.php` | 커뮤니티 홈과 그 구역의 모양(6절) | 맞는 모양이 없을 때 더한다 |
@@ -117,6 +117,7 @@
 - 모든 PHP 파일 첫머리의 직접 접근 막기(`if (!defined('_GNUBOARD_')) exit;`). 화면의 첫 파일(`shop/index.php`)은 `_common.php`를 부르는 것으로 대신한다.
 - `readme.txt`의 라이선스 줄과 앞 여덟 줄. 관리자 「테마설정」이 줄의 차례대로 읽으며, 값이 빈 줄이 있으면 PHP 경고를 낸다. 주소가 없으면 `0`(링크를 만들지 않는다), 만든 이가 없으면 `-`를 적는다.
 - 관리자가 쓴 값을 화면에 낼 때는 `gt_e()`나 `get_text()`를 거친다.
+- 다른 게시판의 글을 내는 구역은 `latest()`를 부르기 전에 `gt_readable_board()`로 볼 수 있는지 가린다. 글이 보이는지를 `if ($is_admin)`으로 가리지 않는다. 게시판·그룹 관리자가 자기 화면을 볼 때도 `$is_admin`이 채워져, 권한 없는 게시판의 제목이 나온다. 모든 게시판을 보는 사람은 `$is_admin === 'super'`뿐이다.
 
 `check_theme.py`가 앞의 네 가지를 검사한다. 관리자 목록의 대표 그림(`screenshot.png`)이 없으면 주의로 알린다. 그림은 `tools/theme_image.py`로 찍는다.
 

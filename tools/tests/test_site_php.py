@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import sqlite3
 import subprocess
 
 import pytest
@@ -29,7 +30,7 @@ function get_pretty_url($a, $b = '') { return '/'.$a.'/'.$b; } function get_text
 function clean_xss_tags($t) { return $t; } function correct_goto_url($u) { return $u; } function get_menu_db() { return array(array('me_name' => '소개', 'me_link' => '/about', 'me_target' => 'self')); }
 function cut_str($t, $n) { return mb_substr($t, 0, $n); } function get_list_thumbnail($table, $id) { return array('src' => '/thumb/'.$id.'.jpg'); }
 function get_boxcart_datas_count() { return 0; } function add_stylesheet($html) { $GLOBALS['sheets'][] = $html; } function add_javascript() {}
-function sql_query($q) { return null; } function sql_fetch_array($r) { return null; } function sql_fetch($q) { return null; } function sql_real_escape_string($t) { return $t; }
+function sql_query($q) { $GLOBALS['asked'][] = $q; return null; } function sql_fetch_array($r) { return null; } function sql_fetch($q) { return null; } function sql_real_escape_string($t) { return $t; }
 function goto_url($u) { exit('[이동 '.$u.']'); }
 /** 코어의 alert() 처럼 함수 안에서 머리 파일을 읽는다. */
 function alert_page() { include G5_THEME_PATH.'/inc/login.head.php'; echo '[알림]'; include G5_THEME_PATH.'/inc/login.tail.php'; }
@@ -187,6 +188,31 @@ def test_boards_that_ask_for_more_than_a_level_stay_off_the_home(render):
     for board in ("adult", "club"):
         shown = lambda **site: f"gt_photo:{board}" in home(render, {"news": "news"}, {"photo_board": board}, **site)
         assert not shown() and shown(admin="super")
+        # 자기 게시판이나 그룹의 화면에서는 $is_admin 이 채워지지만, 다른 게시판까지 맡은 것은 아니다
+        assert not shown(admin="board") and not shown(admin="group")
+
+
+def test_a_core_that_judges_each_board_is_trusted(render):
+    core = "function g5_board_visible($board, $read = false) { return $read && $board['bo_table'] === 'club'; } include 'index.php';"
+    shown = lambda board, **site: f"gt_photo:{board}" in home(render, {"news": "news"}, {"photo_board": board}, code=core, **site)
+
+    assert shown("club") and not shown("adult") and not shown("adult", admin="board")  # club 의 그룹 회원에게는 보인다
+
+
+JUDGING_CORE = "function g5_board_visible($board, $read = false) { return true; } "  # latest() 가 스스로 가리는 판. 여기서 미리 빼면 그룹 회원이 자기 게시판을 못 본다
+
+
+@pytest.mark.parametrize("core, admin, boards", [("", "", ["free"]), ("", "board", ["free"]), ("", "group", ["free"]), ("", "super", ["free", "adult", "clubroom"]),
+                                                 (JUDGING_CORE, "", ["free", "adult", "clubroom"])])
+def test_the_plain_home_leaves_out_closed_boards_unless_the_core_judges_them(render, core, admin, boards):
+    asked = json.loads(render(core + "include 'index.php'; echo '[질의]'.json_encode($asked);", admin=admin).split("[질의]")[1])
+    db = sqlite3.connect(":memory:")
+    db.execute("create table board (bo_table, bo_subject, gr_id, bo_order int, bo_list_level int, bo_device, bo_use_cert)")
+    db.execute("create table grp (gr_id, gr_order int, gr_use_access int)")
+    db.executemany("insert into grp values (?, ?, ?)", [("open", 1, 0), ("club", 2, 1)])
+    db.executemany("insert into board values (?, '', ?, ?, 1, 'both', ?)", [("free", "open", 1, ""), ("adult", "open", 2, "adult"), ("clubroom", "club", 3, "")])
+
+    assert [row[0] for row in db.execute(next(q for q in asked if "bo_list_level" in q))] == boards
 
 
 def test_the_footer_works_without_the_theme_header(render):
