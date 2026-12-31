@@ -435,6 +435,10 @@
 @media (min-width: 768px) {
   #container #bo_list :is(.td_datetime, .td_num2, .td_name) { white-space: nowrap; }
   #container #bo_list .td_name { width: 128px; }
+  /* 폭이 100% 를 넘지 못하는 사진은 칸의 폭에 세지 않아, 긴 닉네임이 옆 칸을 덮는다. 누르면 나오는 메뉴가 잘리지 않게 이름만 줄인다 */
+  #container #bo_list .td_name .profile_img img { max-width: none; }
+  #container #bo_list .bo_tit .cnt_cmt { white-space: nowrap; } /* 긴 제목 끝의 댓글 수 12 가 1 과 2 로 끊긴다 */
+  #container #bo_list .td_name :is(.sv_member, .sv_guest) { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
 }
 @media (max-width: 767px) {
   /* 답글이 한 단계마다 50px 씩 밀려 글이 서너 낱말 폭으로 눌린다 */

@@ -1,5 +1,5 @@
-// 한 화면을 재는 함수. check_site.py 가 브라우저 안에서 부른다. 읽기만 한다
-() => {
+// 한 화면을 재는 함수. check_site.py 가 브라우저 안에서 부른다. 읽기만 한다. 알릴 때 읽기 쉽게 종류마다 몇 개만 내고, all 이면 모두 낸다
+all => {
   const view = document.documentElement.clientWidth;
   const name = e => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + [...e.classList].slice(0, 2).map(c => '.' + c).join('');
   // 화면 읽기 프로그램에만 들려주려고 1px 로 접거나 잘라 낸 글. 화면에는 없다
@@ -33,7 +33,8 @@
     const tops = new Set([...range.getClientRects()].filter(r => r.width > 1).map(r => Math.round(r.top / 4)));
     const s = getComputedStyle(e);
     const room = e.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-    const cell = Math.min(room, (e.closest('td, th, li, div') ?? document.body).clientWidth);
+    let box = e.closest('td, th, li, div'); while (box && !box.clientWidth) box = box.parentElement; // 줄 안에 이어지는 요소(display: inline)는 폭이 0 으로 읽힌다
+    const cell = Math.min(room, (box ?? document.body).clientWidth);
     return tops.size >= 3 && cell < 56 || tops.size >= 5 && cell < 80;
   });
   // 바탕색과 거의 같은 글자색. 바탕을 확실히 아는 글자만 잰다(사진 위와 떠 있는 요소는 건너뛴다)
@@ -226,23 +227,24 @@
   const vanished = [...document.querySelectorAll(':is(#sit_inf_explan, #sit_dvr, #sit_ex, #bo_v_con, #ctt_con) *')].filter(e =>
     e.checkVisibility() && !tucked(e) && lettered(e) && !/^(SCRIPT|STYLE)$/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 1);
   const inHead = [...document.querySelectorAll('.gt-header')].length;
+  const most = count => all ? Infinity : count;
   return {
     overflow: document.documentElement.scrollWidth - view,
-    wide: outer.slice(0, 6).map(e => name(e) + ' ' + Math.round(e.getBoundingClientRect().right - view) + 'px'),
-    squeezed: squeezed.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
-    faint: between(0, 1.7).slice(0, 4).map(([e]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
-    weak: between(1.7, 3).filter(([e]) => lettered(e)).slice(0, 4).map(([e, ratio]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」 ' + ratio.toFixed(1)),
-    stretched: stretched.slice(0, 4).map(i => name(i) + ' ' + i.clientWidth + '×' + i.clientHeight),
-    vanished: vanished.slice(0, 4).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
-    overlap: [...overlap.values()].slice(0, 4),
-    covered: [...covered.values()].slice(0, 4),
-    beneath: [...beneath.values()].slice(0, 4),
-    broken: [...broken.values()].slice(0, 4),
-    spill: [...spill.values()].slice(0, 4),
-    edge: past.slice(0, 4).map(([e, over]) => name(e) + ' ' + Math.round(over) + 'px'),
-    offTone: [...offTone.values()].slice(0, 6),
-    fonts: [...fonts].slice(0, 4).map(([f, e]) => f + ' (' + e + ')'),
-    images: [...document.images].filter(i => i.complete && !i.naturalWidth && i.currentSrc && shown(i)).slice(0, 4).map(i => i.currentSrc),
+    wide: outer.slice(0, most(6)).map(e => name(e) + ' ' + Math.round(e.getBoundingClientRect().right - view) + 'px'),
+    squeezed: squeezed.slice(0, most(4)).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    faint: between(0, 1.7).slice(0, most(4)).map(([e]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    weak: between(1.7, 3).filter(([e]) => lettered(e)).slice(0, most(4)).map(([e, ratio]) => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」 ' + ratio.toFixed(1)),
+    stretched: stretched.slice(0, most(4)).map(i => name(i) + ' ' + i.clientWidth + '×' + i.clientHeight),
+    vanished: vanished.slice(0, most(4)).map(e => name(e) + ' 「' + e.textContent.trim().slice(0, 12) + '」'),
+    overlap: [...overlap.values()].slice(0, most(4)),
+    covered: [...covered.values()].slice(0, most(4)),
+    beneath: [...beneath.values()].slice(0, most(4)),
+    broken: [...broken.values()].slice(0, most(4)),
+    spill: [...spill.values()].slice(0, most(4)),
+    edge: past.slice(0, most(4)).map(([e, over]) => name(e) + ' ' + Math.round(over) + 'px'),
+    offTone: [...offTone.values()].slice(0, most(6)),
+    fonts: [...fonts].slice(0, most(4)).map(([f, e]) => f + ' (' + e + ')'),
+    images: [...document.images].filter(i => i.complete && !i.naturalWidth && i.currentSrc && shown(i)).slice(0, most(4)).map(i => i.currentSrc),
     h1: document.querySelectorAll('h1').length,
     header: inHead,
     coreSkins: [...new Set([...document.styleSheets].map(s => (s.href || '').match(/^https?:\/\/[^/]+(?:\/(?!theme\/)[^/]+)*?\/(skin\/\w+\/[^/]+)\//)).filter(m => m && !m[0].includes('/theme/')).map(m => m[1]))],

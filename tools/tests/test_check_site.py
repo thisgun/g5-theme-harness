@@ -81,6 +81,13 @@ def test_measures_overflow_squeezed_text_and_fonts(browser):
     assert seen["fonts"] == ["Batang (p#old)"]
 
 
+def test_a_title_inside_an_inline_block_of_words_is_not_squeezed(browser):
+    # 휴대폰 게시판 목록은 제목 상자를 줄 안에 이어지게 한다. 그런 상자의 폭은 0 으로 읽힌다
+    seen = measure(browser, '<div><div style="display: inline"><a>' + "두 줄이 넘게 이어지는 넉넉한 폭의 긴 제목입니다 " * 5 + "</a></div></div>")
+
+    assert seen["squeezed"] == []
+
+
 def test_measures_text_that_melts_into_its_background(browser):
     page = browser.new_page(viewport={"width": 375, "height": 700})
     page.set_content("""<div style="background: #212a37; color: #fff"><strong id="melted" style="color: #1b1c1e">62,000</strong> <span>원</span></div>
@@ -499,6 +506,21 @@ def test_the_report_names_the_browser_when_it_is_not_the_usual_one(capsys):
     check_site.report([], 3, [], "없음", "webkit")
 
     assert capsys.readouterr().out.splitlines() == ["화면 3개, 오류 0, 주의 0", "webkit 으로 본 화면 3개, 오류 0, 주의 0"]
+
+
+def test_pages_with_a_server_error_are_all_named(capsys):
+    # 같은 말이어도 까닭은 화면마다 다를 수 있다
+    check_site.report([Finding(ERROR, "status", f"/{n}", "HTTP 500") for n in range(5)], 5, [], "없음")
+
+    assert len(capsys.readouterr().out.splitlines()) == 6
+
+
+def test_a_problem_of_every_page_is_told_in_one_line(capsys):
+    everywhere = [Finding(ERROR, "overflow", f"/{n} @375", "꼬리가 넘칩니다") for n in range(5)]
+    check_site.report([*everywhere, Finding(WARN, "h1", "/a @375", "h1 이 2개입니다"), Finding(WARN, "h1", "/b @375", "h1 이 2개입니다")], 7, [], "없음")
+
+    assert capsys.readouterr().out.splitlines() == ["[오류] overflow: /0 @375, /1 @375, /2 @375 외 2곳 — 꼬리가 넘칩니다", "[주의] h1: /a @375 — h1 이 2개입니다",
+                                                    "[주의] h1: /b @375 — h1 이 2개입니다", "화면 7개, 오류 5, 주의 2"]
 
 
 @pytest.mark.parametrize("name, mobile", [("chromium", True), ("webkit", True), ("firefox", False)])

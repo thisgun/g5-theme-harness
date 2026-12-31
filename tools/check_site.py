@@ -4,6 +4,7 @@
 
 홈, 게시판 목록·글, 갤러리 게시판, 분류 목록, 상품 상세, 장바구니, 로그인, 회원가입 같은 화면을 스스로 찾아 폭 375·768·1440 에서 본다.
 첫 화면은 1024·1280 도 보고, 분류 목록은 리스트형 보기를, 상품 상세는 탭을, 회원가입은 약관에 동의한 뒤의 화면을 열어 본다.
+화면마다 글 제목·상품 이름·닉네임을 브라우저 안에서만 긴 글로 바꿔 한 번 더 재고, 새로 생긴 문제를 「(긴 글)」로 알린다(long_text.py).
 어두운 화면이 있는 테마는 --dark 로 한 번 더 돌린다. 로그인해야 보이는 화면은 check_member.py 가 본다.
 --engine 은 여는 브라우저를 바꾼다(webkit 은 사파리 계열). 다 만든 뒤 두 엔진으로 한 번씩 더 돌린다.
 쇼핑몰을 쓰지 않는 사이트는 --no-shop 으로 쇼핑몰 화면을 뺀다. 손님이 쓸 수 있는 게시판이면 글쓰기 화면도 본다(쓰지는 않는다).
@@ -19,6 +20,7 @@ from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 
 from console import use_utf8
+from long_text import MEASURE, measure_long
 
 WIDTHS = (1440, 768, 375)
 MIDDLE_WIDTHS = (1280, 1024)  # 머리의 메뉴와 첫 화면의 격자가 바뀌는 폭. 첫 화면에서만 더 본다
@@ -26,6 +28,7 @@ WINDOW_WIDTHS = (640, 375)  # 코어가 작은 새 창으로 여는 화면
 WINDOW = re.compile(r"^/(?:bbs/(?:memo|point|scrap|profile|formmail)|shop/(?:coupon\.|orderaddress|item(?:use|qa)form))")
 HEIGHT = 900
 SETTLE_MS = 250
+LONG = "(긴 글)"  # 이름을 긴 글로 바꿔 잰 결과에 붙이는 표시
 ENGINES = ("chromium", "webkit", "firefox")  # webkit 은 사파리(아이폰의 모든 브라우저)와 같은 엔진이다
 # 코어의 편집기가 unload 를 써서 새 크롬이 글쓰기 화면마다 적는 말. 화면은 멀쩡하고 테마가 고칠 수 없다
 CORE_CONSOLE = "Permissions policy violation: unload is not allowed"
@@ -34,6 +37,9 @@ ADD_TIMEOUT_MS = 8000
 IMAGE_TIMEOUT_MS = 8000
 PHONE_AGENT = "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
 ERROR, WARN = "오류", "주의"
+SAME_PAGES = 3  # 머리나 꼬리의 같은 문제가 이보다 많은 화면에서 나오면 한 줄로 묶어 알린다
+# 문제가 난 요소까지 적는 것만 묶는다. PHP 오류나 HTTP 500 은 말이 같아도 화면마다 까닭이 다르다
+SAME_PLACE = {"overflow", "cut-off", "squeezed", "faint", "weak", "stretched", "overlap", "covered", "beneath", "broken", "spill", "gone", "edge", "off-tone", "font", "image"}
 # 글자로 나온 PHP 오류. 본문 글이 우연히 맞지 않게 파일과 줄 번호까지 본다
 PHP_ERROR = re.compile(r"(?:Warning|Notice|Deprecated|Fatal error|Parse error)</?b?>?:.{0,400}? on line ", re.S)
 REGISTER = "/bbs/register.php"
@@ -56,7 +62,6 @@ SCHEME = "() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'l
 MAX_PEEKS = 12  # 살 수 있는 상품, 읽을 수 있는 글, 갤러리 게시판을 찾느라 열어 보는 화면 수
 WORD = re.compile(r"[가-힣A-Za-z]{2,}")
 
-MEASURE = Path(__file__).with_name("check_site.js").read_text(encoding="utf-8")
 
 
 @dataclass(frozen=True)
@@ -95,6 +100,8 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
         found.append(Finding(WARN, "broken", where, f"짧은 낱말이 두 줄로 끊겼습니다: {', '.join(seen['broken'])}"))
     if seen["spill"]:
         found.append(Finding(ERROR, "spill", where, f"내용이 상자 밖으로 흘러나왔습니다(높이를 고정했는지 보세요): {', '.join(seen['spill'])}"))
+    if seen.get("gone"):
+        found.append(Finding(ERROR, "gone", where, f"긴 이름에 밀려 옆의 글이 사라졌습니다: {', '.join(seen['gone'])}"))
     if seen["edge"]:
         found.append(Finding(WARN, "edge", where, f"본문의 양옆 여백을 넘어간 상자: {', '.join(seen['edge'])}"))
     if seen["offTone"]:
@@ -111,6 +118,13 @@ def judge(page: str, width: int, seen: dict, theme: str) -> list[Finding]:
     if seen["header"] and seen["h1"] != 1:
         found.append(Finding(WARN, "h1", where, f"h1 이 {seen['h1']}개입니다"))
     return found
+
+
+def judge_both(browser_page, page: str, width: int, theme: str) -> list[Finding]:
+    """열려 있는 화면을 그대로 한 번, 이름을 긴 글로 바꿔 한 번 잰다."""
+    found = judge(page, width, browser_page.evaluate(MEASURE), theme)
+    long = measure_long(browser_page)
+    return found + (judge(f"{page} {LONG}", width, long, theme) if long else [])
 
 
 def merge_widths(findings: list[Finding]) -> list[Finding]:
@@ -183,7 +197,7 @@ def measure_widths(browser_page, path: str, theme: str, shots: Path | None) -> l
     for width in widths_for(path):
         browser_page.set_viewport_size({"width": width, "height": HEIGHT})
         browser_page.wait_for_timeout(SETTLE_MS)
-        measured += judge(path, width, browser_page.evaluate(MEASURE), theme)
+        measured += judge_both(browser_page, path, width, theme)
         if shots:
             name = re.sub(r"[^\w]+", "_", path).strip("_") or "home"
             browser_page.screenshot(path=str(shots / f"{name}-{width}.png"), full_page=True)
@@ -278,7 +292,7 @@ def measure_phone_order(browser_page, base: str, theme: str, shots: Path | None)
             return [Finding(WARN, "cart", "/shop/orderform.php (휴대폰)", "휴대폰용 주문서가 나오지 않아 재지 못했습니다")]
         if shots:
             phone.screenshot(path=str(shots / "shop_orderform_php_휴대폰.png"), full_page=True)
-        return judge("/shop/orderform.php (휴대폰)", WIDTHS[-1], phone.evaluate(MEASURE), theme)
+        return judge_both(phone, "/shop/orderform.php (휴대폰)", WIDTHS[-1], theme)
     finally:
         context.close()
 
@@ -505,8 +519,14 @@ def check(base: str, theme: str, extra: list[str], shots: Path | None, only: boo
 
 def report(findings: list[Finding], count: int, skipped: list[str], why: str, engine: str = ENGINES[0]) -> int:
     """결과를 적고 끝낼 때의 값을 낸다. 오류가 있으면 1 이다."""
+    same: dict[tuple[str, str, str], list[str]] = {}
     for f in sorted(findings, key=lambda f: f.level != ERROR):
-        print(f"[{f.level}] {f.code}: {f.page} — {f.detail}")
+        same.setdefault((f.level, f.code, f.detail), []).append(f.page)
+    for (level, code, detail), pages in same.items():
+        # 머리와 꼬리의 문제는 모든 화면에서 똑같이 나온다
+        shown = pages if code not in SAME_PLACE or len(pages) <= SAME_PAGES else [f"{', '.join(pages[:SAME_PAGES])} 외 {len(pages) - SAME_PAGES}곳"]
+        for page in shown:
+            print(f"[{level}] {code}: {page} — {detail}")
     if skipped:
         print(f"건너뜀({why}): {', '.join(skipped)}")
     errors = sum(f.level == ERROR for f in findings)

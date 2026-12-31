@@ -460,6 +460,40 @@ def test_a_long_notice_does_not_push_the_footer_out(browser, width):
     assert wide == width
 
 
+LATEST = """<article class="gt-latest"><header><h2>자유게시판</h2></header><ul><li><a href="#"><span class="gt-latest__subject">자리를 내놓을 때 월세와 관리비를 나눠 적어 주세요, 자리가 다 차면 고쳐 주세요</span><time>12.30</time></a></li></ul></article>"""
+
+COMMENTS = """<section class="gt-box gt-box--comments"><ul><li><a href="#"><span class="gt-box__text">댓글</span><span class="gt-box__meta"><span>자리를 구하는 사람들의 게시판</span>
+  <span>스무글자까지되는아주긴닉네임을쓰는회원님</span><time>12.30</time></span></a></li></ul></section>"""
+
+
+@pytest.mark.parametrize("block, width", [(f'<div class="gt-boards">{LATEST}{LATEST}</div>', 375), (f'<div class="gt-cols gt-cols--home"><div></div><aside class="gt-aside">{COMMENTS}</aside></div>', 320),
+                                          (f'<div class="gt-cols gt-cols--home"><div></div><aside class="gt-aside">{COMMENTS}</aside></div>', 1280)], ids=["boards", "aside-phone", "aside-pc"])
+def test_a_long_title_in_a_list_does_not_push_the_page_out(browser, block, width):
+    # 열의 폭을 정하지 않은 격자는 안에서 가장 긴 제목만큼 넓어진다
+    page = site(browser, f"</main>{block}", width, more=("gt.community.css",))
+    wide = page.evaluate("document.documentElement.scrollWidth")
+    page.close()
+
+    assert wide == width
+
+
+@pytest.mark.parametrize("nick", ["열글자되는긴닉네임요", "스무글자까지되는아주긴닉네임을쓰는회원님"])
+@pytest.mark.parametrize("width", [768, 1280])
+def test_a_long_nickname_does_not_cover_the_next_cell_of_the_board_list(browser, width, nick):
+    # 폭이 100% 를 넘지 못하게 한 프로필 사진은 칸의 폭에 세지 않아, 사진만큼 이름이 옆 칸의 조회 수를 덮었다
+    name = '<span class="sv_wrap" style="position: relative"><a class="sv_member" href="#"><span class="profile_img"><img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="22" height="22" alt="" style="max-width: 100%"></span>NICK</a><span class="sv" style="display: block; position: absolute">쪽지보내기</span></span>'
+    page = site(browser, f"""<div id="bo_list"><div class="tbl_wrap"><table style="width: 100%"><tr><td class="td_subject"><div class="bo_tit">{"긴 제목 " * 30}</div></td>
+      <td class="td_name sv_use">{name.replace("NICK", nick)}</td><td class="td_num"><span id="hit">34</span></td></tr></table></div></div>""", width)
+
+    # 이름을 누르면 나오는 메뉴는 이름과 달리 잘리지 않아야 한다
+    ends = page.evaluate("[document.querySelector('.sv_member').getBoundingClientRect().right, document.querySelector('.td_num').getBoundingClientRect().left]")
+    cut = page.evaluate("['.td_name', '.sv_wrap'].filter(s => getComputedStyle(document.querySelector(s)).overflowX !== 'visible')")
+    page.close()
+
+    assert ends[0] <= ends[1] + 1
+    assert cut == []
+
+
 @pytest.mark.parametrize(("columns", "count", "lines"), [("one", 4, "1110"), ("one", 5, "11110"), ("two", 4, "1100"), ("two", 5, "11110")])
 def test_every_question_but_the_last_row_has_a_line_under_it(browser, columns, count, lines):
     # 두 칸일 때 마지막 줄의 왼쪽 선을 빼는 규칙이, 한 칸으로 놓은 목록에서는 끝에서 둘째의 선을 지웠다
