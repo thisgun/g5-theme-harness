@@ -1,52 +1,9 @@
 """진짜 PHP 로 라우터를 돌려 본다. PHP 가 없는 곳에서는 건너뛴다."""
 import hashlib
-import os
-import shutil
-import socket
-import subprocess
-import time
-import urllib.error
-import urllib.request
 
 import pytest
-from clone_theme import clone
 from live_theme import LiveThemeError, look_at
-from preview import HOST, command, fixed_domain, problem_with
-
-PHP = shutil.which("php")
-
-
-def free_port():
-    with socket.socket() as probe:
-        probe.bind((HOST, 0))
-        return probe.getsockname()[1]
-
-
-@pytest.fixture
-def served(install):
-    if not PHP:
-        pytest.skip("PHP 가 없습니다")
-    clone(install, "my-theme", "내 테마", "")
-    port = free_port()
-    server = subprocess.Popen(command(PHP, install, port), env={**os.environ, "G5_PREVIEW_THEME": "my-theme"}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    def get(path, headers=None):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(f"http://{HOST}:{port}{path}", headers=headers or {}), timeout=10) as response:
-                return response.status, response.read().decode()
-        except urllib.error.HTTPError as error:
-            return error.code, error.read().decode()
-
-    get.address = f"http://{HOST}:{port}/"
-    for _ in range(100):
-        try:
-            socket.create_connection((HOST, port), timeout=0.2).close()
-            break
-        except OSError:
-            time.sleep(0.1)
-    yield install, get
-    server.terminate()
-    server.wait(10)
+from preview import fixed_domain, problem_with
 
 
 def test_shows_the_new_theme_without_touching_the_core(served):

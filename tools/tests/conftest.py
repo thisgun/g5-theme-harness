@@ -1,4 +1,11 @@
+import os
+import shutil
+import socket
+import subprocess
 import sys
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -77,6 +84,51 @@ def install(tmp_path):
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_text(text, encoding="utf-8", newline="\n")
     return root
+
+
+@pytest.fixture
+def serve(install):
+    """install 의 my-theme 을 진짜 PHP 와 라우터로 띄운다. serve(환경 변수) 가 주소를 여는 함수를 돌려준다."""
+    from clone_theme import clone
+    from preview import HOST, command
+
+    php = shutil.which("php")
+    if not php:
+        pytest.skip("PHP 가 없습니다")
+    clone(install, "my-theme", "내 테마", "")
+    servers = []
+
+    def start(**env):
+        with socket.socket() as probe:
+            probe.bind((HOST, 0))
+            port = probe.getsockname()[1]
+        servers.append(subprocess.Popen(command(php, install, port), env={**os.environ, "G5_PREVIEW_THEME": "my-theme", **env}, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+
+        def get(path, headers=None, data=None):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f"http://{HOST}:{port}{path}", headers=headers or {}, data=data), timeout=10) as response:
+                    return response.status, response.read().decode()
+            except urllib.error.HTTPError as error:
+                return error.code, error.read().decode()
+
+        get.address = f"http://{HOST}:{port}/"
+        for _ in range(100):
+            try:
+                socket.create_connection((HOST, port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        return get
+
+    yield start
+    for server in servers:
+        server.terminate()
+        server.wait(10)
+
+
+@pytest.fixture
+def served(install, serve):
+    return install, serve()
 
 
 @pytest.fixture(scope="session")

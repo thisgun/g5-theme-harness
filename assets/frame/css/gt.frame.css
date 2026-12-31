@@ -208,6 +208,7 @@ img { max-width: 100%; }
 .gt-footer .gt-btn:hover { border-color: var(--gt-footer-ink); background: var(--gt-footer-ink); color: var(--gt-footer); }
 .gt-footer__in { max-width: calc(var(--gt-wide) + var(--gt-gutter) * 2); margin: 0 auto; padding: clamp(48px, 2rem + 3vw, 80px) var(--gt-gutter) 40px; }
 .gt-footer__main { display: grid; gap: 36px; padding-bottom: 36px; border-bottom: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+.gt-footer__main > * { min-width: 0; } /* 긴 공지 제목이 칸을 밀지 않고 말줄임된다 */
 .gt-footer h2 { margin-bottom: 10px; color: var(--gt-footer-ink); font-size: 16px; font-weight: 800; }
 .gt-footer__tel { color: var(--gt-footer-ink); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .gt-footer__links a { display: flex; align-items: center; min-height: 36px; }

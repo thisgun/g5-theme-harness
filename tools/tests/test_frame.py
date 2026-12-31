@@ -311,8 +311,8 @@ SITE = """<!doctype html><html lang="ko" data-theme="{theme}"><meta charset="utf
 <main id="container" class="gt-main gt-main--home">{body}</main></html>"""
 
 
-def site(browser, body, width, theme="light"):
-    css = "\n".join((FRAME / "css" / name).read_text(encoding="utf-8") for name in ("gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.tone.css", "gt.home.css", "gt.site.css"))
+def site(browser, body, width, theme="light", more=()):
+    css = "\n".join((FRAME / "css" / name).read_text(encoding="utf-8") for name in ("gt.tokens.css", "gt.frame.css", "gt.inner.css", "gt.tone.css", "gt.home.css", "gt.site.css", *more))
     opened = browser.new_page(viewport={"width": width, "height": 900})
     opened.set_content(SITE.format(theme=theme, css=css, body=body))
     return opened
@@ -444,3 +444,29 @@ def test_the_points_to_use_stay_on_one_line_on_a_phone(browser, width):
     opened.close()
 
     assert row["height"] < 45 and field["width"] >= 72 and field["right"] < row["right"]
+
+
+FOOTER = """</main><footer class="gt-footer"><div class="gt-footer__in"><div class="gt-footer__main"><div class="gt-footer__support"><h2>고객센터</h2></div><div><h2>이용 안내</h2></div>
+<div class="gt-footer__news"><section class="gt-latest"><header><h2>공지사항</h2></header><ul><li><a href="#"><span class="gt-latest__subject">자리를 내놓을 때 월세와 관리비를 나눠 적어 주세요, 자리가 다 차면 고쳐 주세요</span><time>12.30</time></a></li></ul></section></div></div></div></footer>"""
+
+
+@pytest.mark.parametrize("width", [1440, 768, 375, 320])
+def test_a_long_notice_does_not_push_the_footer_out(browser, width):
+    # 격자의 칸은 줄지 않는 제목만큼 넓어진다. 꼬리는 모든 화면에 있어 그만큼 모든 화면이 옆으로 밀렸다
+    page = site(browser, FOOTER, width)  # 본문 상자는 넘친 것을 잘라 숨기므로 그 밖에 둔다
+    wide = page.evaluate("document.documentElement.scrollWidth")
+    page.close()
+
+    assert wide == width
+
+
+@pytest.mark.parametrize(("columns", "count", "lines"), [("one", 4, "1110"), ("one", 5, "11110"), ("two", 4, "1100"), ("two", 5, "11110")])
+def test_every_question_but_the_last_row_has_a_line_under_it(browser, columns, count, lines):
+    # 두 칸일 때 마지막 줄의 왼쪽 선을 빼는 규칙이, 한 칸으로 놓은 목록에서는 끝에서 둘째의 선을 지웠다
+    questions = "".join(f"<details><summary>질문 {n}</summary><div>답</div></details>" for n in range(count))
+    page = site(browser, f'<section class="gt-latest gt-latest--faq"><div{" class=gt-faqs" if columns == "two" else ""}>{questions}</div></section>', 1024, more=("gt.community.css",))
+
+    drawn = page.evaluate("[...document.querySelectorAll('details')].map(d => parseFloat(getComputedStyle(d).borderBottomWidth) ? 1 : 0).join('')")
+    page.close()
+
+    assert drawn == lines

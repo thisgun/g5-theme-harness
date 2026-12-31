@@ -6,6 +6,7 @@
  * 원래 사이트는 쓰던 테마로 계속 보인다. $config['cf_theme'] 자체를 바꿔야 theme/... 스킨의 경로까지 새 테마를 가리킨다.
  * 정보 수정 화면은 코어가 최고관리자에게 열지 않으므로, 그 화면을 그릴 때만 보통 회원으로 낮춘다. 저장하는 화면은 낮추지 않아 코어가 그대로 막는다.
  * 코어의 최신글·문서 캐시도 쓰지 않는다. 캐시에는 그 화면의 주소가 들어가는데, 포트와 테마가 다른 미리보기끼리 같은 파일을 쓴다.
+ * 예시 게시판(samples.php)은 tools/preview.py 가 G5_PREVIEW_SAMPLES 를 줄 때만 얹는다.
  */
 if (PHP_SAPI !== 'cli-server') {
     exit;
@@ -15,6 +16,9 @@ final class G5PreviewWrapper
 {
     /** 테마 경로를 정하는 줄. 이 줄 앞에 새 테마 이름을 넣는다(줄 수는 바꾸지 않는다). */
     const ANCHOR = '/^if\s*\(\s*isset\(\$config\[\'cf_theme\'\]\)\s*&&\s*trim\(\$config\[\'cf_theme\'\]\)\s*\)/m';
+
+    /** DB 에 이어진 뒤 처음 묻는 줄. 예시 게시판은 이 줄 끝에서 얹는다. 게시판을 읽기 전이어야 한다. */
+    const CONNECTED = '/^\h*if\s*\(\s*defined\(\'G5_TIMEZONE\'\)\s*\)\s*sql_query\(.*\);/m';
 
     public static $target = '';
     public static $theme = '';
@@ -46,11 +50,18 @@ final class G5PreviewWrapper
                 return @fopen($path, $mode);
             }
             $patched = preg_replace_callback(self::ANCHOR, function ($found) {
-                return '$config[\'cf_theme\'] = '.var_export(G5PreviewWrapper::$theme, true).'; g5_preview_leave_cache(); $is_admin = g5_preview_role(isset($is_admin) ? $is_admin : \'\'); '.$found[0];
+                // 최고관리자가 열면 코어가 하루에 한 번 오래된 자료를 치운다. 예시를 얹은 동안은 DB 가 거절해 파일만 지워지므로 이미 한 것으로 둔다
+                return (getenv('G5_PREVIEW_SAMPLES') ? '$config[\'cf_optimize_date\'] = G5_TIME_YMD; ' : '').'$config[\'cf_theme\'] = '.var_export(G5PreviewWrapper::$theme, true).'; g5_preview_leave_cache(); $is_admin = g5_preview_role(isset($is_admin) ? $is_admin : \'\'); '.$found[0];
             }, file_get_contents($path), 1, $count);
             if ($count !== 1) {
                 http_response_code(500);
                 exit('미리보기: common.php 에서 테마 경로를 정하는 줄을 찾지 못했습니다.');
+            }
+            if (getenv('G5_PREVIEW_SAMPLES')) {
+                $patched = preg_replace(self::CONNECTED, '$0 g5_preview_samples();', $patched, 1, $count);
+                if ($count !== 1) {
+                    g5_preview_samples_stop('common.php 에서 DB 에 이어진 뒤의 줄을 찾지 못했습니다. 이 그누보드5 판에서는 --sample-boards 를 쓸 수 없습니다.');
+                }
             }
             // common.php 를 바꿔 건넸으면 할 일이 끝났다. 뒤의 파일 작업은 모두 원래 처리기가 맡는다.
             G5PreviewWrapper::$target = '';
@@ -241,6 +252,15 @@ if (is_dir($g5_preview_root.$g5_preview_path) && substr($g5_preview_path, -1) !=
 $_SERVER['SCRIPT_FILENAME'] = $g5_preview_found[0];
 $_SERVER['SCRIPT_NAME'] = $_SERVER['PHP_SELF'] = substr($g5_preview_found[0], strlen($g5_preview_root));
 unset($_SERVER['PATH_INFO']);
+if (getenv('G5_PREVIEW_SAMPLES')) {
+    require __DIR__.'/samples.php';
+    if (g5_preview_is_closed($_SERVER['SCRIPT_NAME'], $_SERVER['REQUEST_METHOD'])) {
+        http_response_code(403);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo '예시 게시판을 얹은 미리보기에서는 저장하거나 지우거나 보내지 않습니다. 저장까지 보려면 --sample-boards 없이 켜세요.';
+        return true;
+    }
+}
 G5PreviewWrapper::$theme = (string) getenv('G5_PREVIEW_THEME');
 G5PreviewWrapper::$target = $g5_preview_root.'/common.php';
 chdir(dirname($g5_preview_found[0]));
